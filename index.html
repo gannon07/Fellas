@@ -976,7 +976,7 @@ function applyDg() {
   const q = dgQuery.trim().toLowerCase(), rows = document.querySelectorAll('#dgbox tr[data-q]'); let n = 0;
   rows.forEach(r => { const m = !q || r.dataset.q.includes(q); r.hidden = !m; if (m) n++; });
   if (q) $('#dgbox')?.setAttribute('open', '');
-  const c = $('#dgcount'); if (c) c.textContent = q ? (n ? `${n} pick${n > 1 ? 's' : ''} match` : `No picks match. Try a last name, or pick “All drafts”.`) : '';
+  const c = $('#dgcount'); if (c) c.textContent = q ? (n ? `${n} ${n > 1 ? 'picks match' : 'pick matches'}` : `No picks match. Try a last name, or pick “All drafts”.`) : '';
 }
 document.addEventListener('input', e => { if (e.target.id === 'tgq') { tgQuery = e.target.value; applyTg(); } if (e.target.id === 'dgq') { dgQuery = e.target.value; applyDg(); } });
 /* ---------- draft grades ---------- */
