@@ -148,6 +148,7 @@ table.t{width:100%;border-collapse:collapse;font-size:15px}
 .tx .sides{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 .tx .add{color:var(--win)}.tx .drop{color:var(--loss)}
 .filters{display:flex;gap:6px;flex-wrap:wrap}
+.tg .lu td:first-child{width:auto;font-size:14px;color:var(--ink);font-weight:500}.tg .tsh{display:flex;justify-content:space-between;gap:8px;margin-bottom:4px}.tg>div{padding:10px;border-radius:10px;border:1px solid var(--line)}.tg>div.tw{border-color:var(--win);background:#f1f8f4}
 .fbtn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 12px;min-height:44px;font-weight:600}
 .fbtn[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
 
@@ -209,6 +210,7 @@ const get = async (p, opts) => { const r = await fetch(API + p, opts || {cache:'
 
 let state, league, users = [], rosters = [], P = {}, W = {}, T = {}, teams = [];
 let regEnd, lastWeek, cur, doneThrough, seasonOver, slots = [], S = {}, sim = null;
+let draftCache = [];
 let mWeek, aWeek, tab = 'matchups', open = new Set(), txCache = null, histCache = null, txFilter = 'all';
 
 /* ---------- players database (cached a day) ---------- */
@@ -679,6 +681,83 @@ function renderAwards() {
 }
 
 /* ---------- transactions ---------- */
+/* ---------- trade grades: wins above replacement ---------- */
+function warModel() {
+  const end = Math.min(doneThrough, regEnd), sum = {}, n = {}, scores = [];
+  let weeks = 0;
+  for (let w = 1; w <= end; w++) {
+    const ms = (W[w] || []).filter(m => m.matchup_id != null); if (!ms.some(m => pts(m) > 0)) continue; weeks++;
+    const started = {}, byPos = {};
+    for (const m of ms) {
+      scores.push(pts(m));
+      for (const id of (m.starters || [])) if (id && id !== '0') started[ppos(id)] = (started[ppos(id)] || 0) + 1;
+      for (const id of (m.players || [])) (byPos[ppos(id)] ??= []).push(m.players_points?.[id] || 0);
+    }
+    for (const [pos, arr] of Object.entries(byPos)) {
+      if (!pos || !started[pos]) continue;
+      arr.sort((a, b) => b - a);
+      const v = arr[started[pos]] ?? arr[arr.length - 1] ?? 0;
+      sum[pos] = (sum[pos] || 0) + v; n[pos] = (n[pos] || 0) + 1;
+    }
+  }
+  const repl = Object.fromEntries(Object.keys(sum).map(p => [p, sum[p] / n[p]]));
+  const mu = scores.reduce((a, b) => a + b, 0) / (scores.length || 1);
+  const sd = Math.sqrt(scores.reduce((a, x) => a + (x - mu) ** 2, 0) / Math.max(1, scores.length - 1)) || 25;
+  const ppw = sd * Math.sqrt(4 * Math.PI); // points per extra win: one weekly point moves win odds by 1/(sd*sqrt(4π)) against a random opponent
+  // value of a player to one team: points above replacement in weeks that team started him, from week `from` on
+  const par = (pid, rid, from) => {
+    let v = 0, wk = 0, raw = 0;
+    for (let w = Math.max(1, from); w <= end; w++) {
+      const m = (W[w] || []).find(x => x.roster_id === rid); const i = (m?.starters || []).indexOf(pid);
+      if (i < 0) continue; const p = m.starters_points?.[i] || 0; raw += p; v += p - (repl[ppos(pid)] || 0); wk++;
+    }
+    return {par: v, wk, raw, war: v / ppw};
+  };
+  // draft-pick value: average full-season WAR of the players this league drafted in that round (keepers excluded)
+  const roundWar = {};
+  if (weeks) {
+    const byRound = {};
+    for (const d of draftCache || []) {
+      if (!d.player_id || d.is_keeper || d.metadata?.is_keeper === 'true') continue;
+      let v = 0;
+      for (const t of teams) v += par(d.player_id, t.rid, 1).par;
+      (byRound[d.round] ??= []).push(v / ppw * (regEnd / weeks));
+    }
+    for (const [r, arr] of Object.entries(byRound)) roundWar[r] = arr.reduce((a, b) => a + b, 0) / arr.length;
+  }
+  return {repl, ppw, par, roundWar, end};
+}
+function gradeTrades(tx) {
+  const M = warModel(), out = [];
+  for (const t of tx.filter(x => x.type === 'trade')) {
+    const sides = (t.roster_ids || []).map(rid => {
+      const players = Object.entries(t.adds || {}).filter(([, r]) => r === rid).map(([pid]) => ({pid, ...M.par(pid, rid, t.leg || 1)}));
+      const picks = (t.draft_picks || []).filter(d => d.owner_id === rid).map(d => ({d, war: M.roundWar[d.round] ?? null}));
+      const faab = (t.waiver_budget || []).filter(b => b.receiver === rid).reduce((a, b) => a + (b.amount || 0), 0);
+      const war = players.reduce((a, x) => a + x.war, 0) + picks.reduce((a, x) => a + (x.war || 0), 0);
+      return {rid, players, picks, faab, war};
+    });
+    if (sides.length < 2) continue;
+    const ord = sides.slice().sort((a, b) => b.war - a.war), gap = ord[0].war - ord[1].war;
+    const verdict = gap >= 1 ? 'Fleeced' : gap >= .5 ? 'Clear win' : gap >= .15 ? 'Slight edge' : 'Even so far';
+    out.push({t, sides, win: gap >= .15 ? ord[0].rid : null, gap, verdict});
+  }
+  return {M, list: out};
+}
+function tradeCards(G) {
+  if (!G.list.length) return '<div class="card state"><h3>No trades this season</h3><p class="muted">Nothing to grade yet.</p></div>';
+  const fw = x => (x >= 0 ? '+' : '') + x.toFixed(2);
+  return G.list.map(g => {
+    const sides = g.sides.map(s => {
+      const rows = s.players.map(x => `<tr><td>${esc(shortName(x.pid))} <span class="pp">${esc(ppos(x.pid))}</span><div class="pp">${x.wk ? `${x.wk} start${x.wk > 1 ? 's' : ''}, ${f1(x.raw)} pts` : 'Never started'}</div></td><td class="${x.war > 0 ? 'up' : x.war < 0 ? 'dn' : ''}">${fw(x.war)}</td></tr>`)
+        .concat(s.picks.map(x => `<tr><td>${x.d.roster_id != null && T[x.d.roster_id] ? tn(x.d.roster_id) + "'s " : ''}${esc(x.d.season)} round ${esc(x.d.round)}<div class="pp">Pick, next-season estimate</div></td><td>${x.war == null ? '<span class="muted">n/a</span>' : fw(x.war)}</td></tr>`))
+        .concat(s.faab ? [`<tr><td>$${s.faab} FAAB</td><td class="muted">–</td></tr>`] : []).join('');
+      return `<div class="${g.win === s.rid ? 'tw' : ''}"><div class="tsh"><b>${tn(s.rid)}</b><span class="num">${fw(s.war)} WAR</span></div><table class="lu"><tbody>${rows || '<tr><td class="muted">Nothing</td><td></td></tr>'}</tbody></table></div>`;
+    }).join('');
+    const head = g.win ? `<b>${tn(g.win)}</b> ${g.verdict === 'Fleeced' ? 'fleeced them' : g.verdict === 'Clear win' ? 'won it clearly' : 'has a slight edge'}, by ${g.gap.toFixed(2)} wins` : `Dead even so far (within ${g.gap.toFixed(2)} wins)`;
+    return `<article class="card tx"><div class="hd"><span>Week ${esc(g.t.leg)} trade</span><span class="tag${g.win ? '' : ' o'}">${g.verdict}</span></div><p style="margin:2px 0 10px">${head}</p><div class="sides tg">${sides}</div></article>`;
+  }).join('');
+}
 async function renderMoves() {
   const el = $('#s-moves');
   if (!txCache) {
@@ -687,6 +766,7 @@ async function renderMoves() {
       const wks = Array.from({length: Math.max(1, Math.min(cur, lastWeek))}, (_, i) => i + 1);
       const res = await Promise.all(wks.map(w => get(`/league/${LEAGUE_ID}/transactions/${w}`).catch(() => [])));
       txCache = res.flat().filter(t => t.status === 'complete').sort((a, b) => (b.status_updated || b.created) - (a.status_updated || a.created));
+      draftCache = league.draft_id ? await get(`/draft/${league.draft_id}/picks`).catch(() => []) : [];
     } catch (e) { el.innerHTML = `<div class="card state"><h3>Couldn't load transactions</h3><button class="fbtn" type="button" onclick="location.reload()">Reload</button></div>`; return; }
   }
   const tx = txCache, budget = league.settings.waiver_budget || 0;
@@ -716,10 +796,16 @@ async function renderMoves() {
     }).join('');
     return `<article class="card tx"><div class="hd"><span>${lab}${t.settings?.waiver_bid ? ' · $' + esc(t.settings.waiver_bid) : ''}</span><span>Week ${esc(t.leg)} · ${fmtDate(t.status_updated || t.created)}</span></div><div class="sides">${sides}</div></article>`;
   }).join('') || '<div class="card state">Nothing here yet.</div>';
+  const G = gradeTrades(tx);
   const fb = (k, l) => `<button type="button" class="fbtn" data-f="${k}" aria-pressed="${txFilter === k}">${l}</button>`;
   el.innerHTML = `<div class="head"><div><h2>Trades &amp; waivers</h2><div class="muted small">${tx.length} completed moves this season.</div></div></div>
   ${awCards(A)}
-  <div class="grid2" style="margin-top:24px"><div><div class="filters" style="margin-bottom:12px">${fb('all', 'All')}${fb('trade', 'Trades')}${fb('waiver', 'Waivers')}${fb('free_agent', 'Free agents')}</div><div class="feed">${feed}</div></div>
+  <h2 style="margin-top:32px">Trade report card</h2>
+  <div class="muted small" style="margin-bottom:12px">Who won each deal, in wins above replacement (WAR) through week ${G.M.end}. Players count only for weeks their new team started them.</div>
+  <div class="feed">${tradeCards(G)}</div>
+  <details class="note" style="margin-top:12px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">How WAR is worked out</summary><p>Each player's points in his new team's starting lineup after the trade, minus what a replacement-level player at his position scored that week. Replacement level is the best player at each position who wasn't good enough to start for anyone in the league that week, averaged over the season: ${Object.entries(G.M.repl).filter(([p]) => p).map(([p, v]) => `${esc(p)} ${f1(v)}`).join(', ')} points. Those extra points become wins at ${f1(G.M.ppw)} points per win, based on how much weekly scores in this league vary. Draft picks are valued at what the players this league drafted in that round have produced this season, scaled to a full season, so they're rough estimates.</p></details>
+  <h2 style="margin-top:32px">All moves</h2>
+  <div class="grid2" style="margin-top:12px"><div><div class="filters" style="margin-bottom:12px">${fb('all', 'All')}${fb('trade', 'Trades')}${fb('waiver', 'Waivers')}${fb('free_agent', 'Free agents')}</div><div class="feed">${feed}</div></div>
   <aside class="card side"><h3>FAAB left</h3><table class="t"><thead><tr><th>Team</th><th></th><th>Left</th></tr></thead><tbody>${teams.map(t => t.rid).sort((a, b) => faab[b] - faab[a]).map(r => `<tr><td class="tn">${tn(r)}</td><td></td><td>$${faab[r]}</td></tr>`).join('')}</tbody></table><p class="note">Out of $${budget}.</p></aside></div>`;
 }
 
