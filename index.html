@@ -965,7 +965,7 @@ async function renderDrafts() {
   try { await ensureHistory(); } catch (e) { el.innerHTML = `<div class="card state"><h3>Couldn't load past drafts</h3><p class="muted">Sleeper didn't send everything. Try again in a minute.</p></div>`; return; }
   const D = draftGrades();
   if (!D.length) { el.innerHTML = `<div class="card state"><h3>No drafts to grade yet</h3></div>`; return; }
-  if (dgSeason == null) dgSeason = D.find(d => !d.partial)?.season || D[0].season;
+  if (dgSeason == null) dgSeason = D[0].season;
   const view = dgSeason === 'all' ? D : D.filter(d => d.season === dgSeason), picks = view.flatMap(d => d.picks.map(p => ({...p, season: d.season})));
   const fw = x => (x >= 0 ? '+' : '') + x.toFixed(2);
   const by = {}; for (const p of picks) { const b = by[p.owner] ??= {name: p.name, n: 0, val: 0, sur: 0, best: null}; b.n++; b.val += p.val; b.sur += p.sur; if (!b.best || p.sur > b.best.sur) b.best = p; }
