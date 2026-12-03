@@ -322,7 +322,7 @@ const randn = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v)
 const Phi = x => { const t = 1 / (1 + .2316419 * Math.abs(x)); const d = .3989423 * Math.exp(-x * x / 2); const p = d * t * (.3193815 + t * (-.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return x > 0 ? 1 - p : p; };
 /* projections: Sleeper's player stat projections, scored with this league's own scoring rules */
 const PROJ = {}; let projOK = false;
-const PROJ_W = .7; // share of a team's expected score taken from projections; the rest from its season average
+const PROJ_W = .9; // share of a team's expected score taken from projections; the rest from its season average
 function scoreStats(st) {
   const sc = league.scoring_settings || {}; let v = 0, hit = false;
   for (const k in sc) if (typeof st[k] === 'number') { v += st[k] * sc[k]; hit = true; }
