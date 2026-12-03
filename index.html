@@ -320,28 +320,72 @@ function powerOrder(R) {
 /* ---------- playoff simulation ---------- */
 const randn = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
 const Phi = x => { const t = 1 / (1 + .2316419 * Math.abs(x)); const d = .3989423 * Math.exp(-x * x / 2); const p = d * t * (.3193815 + t * (-.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return x > 0 ? 1 - p : p; };
-function teamDist(rid) {
+/* projections: Sleeper's player stat projections, scored with this league's own scoring rules */
+const PROJ = {}; let projOK = false;
+const PROJ_W = .7; // share of a team's expected score taken from projections; the rest from its season average
+function scoreStats(st) {
+  const sc = league.scoring_settings || {}; let v = 0, hit = false;
+  for (const k in sc) if (typeof st[k] === 'number') { v += st[k] * sc[k]; hit = true; }
+  const ref = st.pts_ppr ?? st.pts_half_ppr ?? st.pts_std;
+  if (!hit || !isFinite(v)) return ref ?? 0;
+  return ref != null && Math.abs(v - ref) > 15 ? ref : v;
+}
+async function loadProj(w) {
+  if (PROJ[w]) return PROJ[w];
+  const pos = new Set(['QB', 'RB', 'WR', 'TE', 'K', 'DEF']);
+  for (const s of slots) OK[s].forEach(x => ['DL', 'LB', 'DB'].includes(x) && pos.add(x));
+  const q = [...pos].map(x => 'position[]=' + x).join('&');
+  const r = await fetch(`https://api.sleeper.com/projections/nfl/${league.season}/${w}?season_type=regular&${q}`, {cache: 'no-store'});
+  if (!r.ok) throw new Error('proj ' + r.status);
+  const m = {};
+  for (const e of await r.json()) { const st = e?.stats; if (!st || !e.player_id) continue; if (st.gp === 0) { m[e.player_id] = 0; continue; } if (st.pts_ppr == null && st.pts_std == null) continue; m[e.player_id] = scoreStats(st); }
+  PROJ[w] = m; return m;
+}
+const pproj = (w, id) => PROJ[w]?.[id];
+const benchable = t => { const r = t.r, out = new Set([...(r.reserve || []), ...(r.taxi || [])]); return (r.players || []).filter(id => !out.has(id)); };
+function bestByProj(w, ids) {
+  const pool = ids.map(id => ({id, p: ppos(id), v: pproj(w, id) || 0})).sort((a, b) => b.v - a.v), used = new Set(); let tot = 0;
+  for (const s of slots) { const c = pool.find(x => !used.has(x.id) && OK[s].includes(x.p)); if (c) { used.add(c.id); tot += c.v; } }
+  return tot;
+}
+const projCache = {};
+function teamProj(rid, w) {
+  if (!PROJ[w] || !Object.keys(P).length) return null;
+  const k = rid + ':' + w; if (k in projCache) return projCache[k];
+  const m = (W[w] || []).find(x => x.roster_id === rid);
+  let v;
+  if (w === cur && m?.starters?.some(id => id && id !== '0')) v = m.starters.reduce((a, id) => a + (id && id !== '0' ? (pproj(w, id) || 0) : 0), 0);
+  else v = bestByProj(w, T[rid] ? benchable(T[rid]) : []);
+  return projCache[k] = v > 0 ? v : null;
+}
+function histDist(rid) {
   const s = S[rid]; const all = Object.values(S).filter(x => x.g);
   const lgAvg = all.length ? all.reduce((a, x) => a + x.avg, 0) / all.length : 110;
   const n = Object.keys(s?.scores || {}).length;
   const mean = n ? (s.avg * n + lgAvg * 2) / (n + 2) : lgAvg;
   return {mean, sd: Math.max(s?.sd || 0, 14)};
 }
-function winProb(a, b) { const A = teamDist(a), B = teamDist(b); return Phi((A.mean - B.mean) / Math.sqrt(A.sd ** 2 + B.sd ** 2)); }
+function teamDist(rid, w = cur) {
+  const h = histDist(rid), pr = teamProj(rid, w);
+  return pr == null ? {...h, proj: null} : {mean: PROJ_W * pr + (1 - PROJ_W) * h.mean, sd: h.sd, proj: pr};
+}
+function winProb(a, b, w = cur) { const A = teamDist(a, w), B = teamDist(b, w); return Phi((A.mean - B.mean) / Math.sqrt(A.sd ** 2 + B.sd ** 2)); }
 function simulate(N = 10000) {
   const pt = league.settings.playoff_teams || 6;
   if (doneThrough >= regEnd) return null;
   const games = []; for (let w = doneThrough + 1; w <= regEnd; w++) games.push(...gamesOf(w).map(g => ({w, g})));
   if (!games.length) return null;
-  const ids = teams.map(t => t.rid), D = Object.fromEntries(ids.map(r => [r, teamDist(r)]));
+  const ids = teams.map(t => t.rid), D = {};
+  for (const {w} of games) if (!D[w]) D[w] = Object.fromEntries(ids.map(r => [r, teamDist(r, w)]));
   const byes = 2 ** Math.ceil(Math.log2(pt)) - pt;
   const out = Object.fromEntries(ids.map(r => [r, {po: 0, bye: 0, top: 0, seedSum: 0}]));
   for (let n = 0; n < N; n++) {
     const wins = {}, pf = {};
     for (const r of ids) { wins[r] = S[r].w + S[r].t / 2; pf[r] = S[r].pf; }
-    for (const {g: [a, b]} of games) {
-      const sa = Math.max(pts(a), D[a.roster_id].mean + D[a.roster_id].sd * randn());
-      const sb = Math.max(pts(b), D[b.roster_id].mean + D[b.roster_id].sd * randn());
+    for (const {w, g: [a, b]} of games) {
+      const da = D[w][a.roster_id], db = D[w][b.roster_id];
+      const sa = Math.max(pts(a), da.mean + da.sd * randn());
+      const sb = Math.max(pts(b), db.mean + db.sd * randn());
       pf[a.roster_id] += sa; pf[b.roster_id] += sb;
       if (sa > sb) wins[a.roster_id]++; else if (sb > sa) wins[b.roster_id]++; else { wins[a.roster_id] += .5; wins[b.roster_id] += .5; }
     }
@@ -373,6 +417,7 @@ async function boot() {
     const wk = Array.from({length: Math.max(regEnd, cur)}, (_, i) => i + 1);
     const res = await Promise.all(wk.map(w => get(`/league/${LEAGUE_ID}/matchups/${w}`).catch(() => [])));
     wk.forEach((w, i) => W[w] = res[i] || []);
+    if (!seasonOver) { const pw = []; for (let w = cur; w <= Math.max(regEnd, cur); w++) pw.push(w); const pr = await Promise.allSettled(pw.map(loadProj)); projOK = pr.some(x => x.status === 'fulfilled'); }
     if (!seasonOver && cur > 1 && !weekHasPoints(doneThrough)) {} // keep as is; Sleeper week already advanced
     S = seasonStats(doneThrough);
     sim = simulate();
@@ -409,7 +454,7 @@ function renderHero() {
   const g = marquee(cur);
   if (!g) { $('#hero').innerHTML = `<div class="state" style="color:#d5e6dc">No matchups scheduled this week.</div>`; return; }
   const [a, b] = g, live = weekHasPoints(cur), A = T[a.roster_id], B = T[b.roster_id];
-  const wp = winProb(a.roster_id, b.roster_id);
+  const wp = winProb(a.roster_id, b.roster_id, cur);
   const lab = live ? (seasonOver || cur <= doneThrough ? 'Final · closest game of the week' : 'Closest game right now') : 'Game of the week · two of the top teams';
   $('#hero').innerHTML = `<div class="lab"><span>Week ${cur} · ${lab}</span><span>${live ? 'Margin ' + f2(Math.abs(pts(a) - pts(b))) : 'Pre-game odds'}</span></div>
   <div class="sb">
@@ -422,14 +467,16 @@ function renderHero() {
 
 /* ---------- matchups ---------- */
 const weekBtns = (sel, attr, max) => Array.from({length: max}, (_, i) => i + 1).map(w => `<button type="button" class="wk${w > regEnd ? ' po' : ''}" data-${attr}="${w}" aria-pressed="${w === sel}" aria-label="Week ${w}${w > regEnd ? ' (playoffs)' : ''}">${w}</button>`).join('');
-function lineup(m) {
+function lineup(m, w) {
+  const showP = !(seasonOver || w <= doneThrough) && PROJ[w];
+  const pj = id => showP && pproj(w, id) != null ? ` · proj ${f1(pproj(w, id))}` : '';
   const sp = m.starters_points || [], rs = (league.roster_positions || []).filter(s => !['BN', 'IR', 'TAXI'].includes(s));
   const best = Math.max(...sp, 0);
-  let h = (m.starters || []).map((id, i) => `<tr${sp[i] === best && best > 0 ? ' class="hot"' : ''}><td>${esc(SLOT_LABEL[rs[i]] || rs[i] || '')}</td><td>${id === '0' ? '<span class="muted">Empty</span>' : `${esc(shortName(id))} <span class="pp">${esc(ppos(id))}${pteam(id) ? ' · ' + esc(pteam(id)) : ''}</span>`}</td><td>${f2(sp[i])}</td></tr>`).join('');
+  let h = (m.starters || []).map((id, i) => `<tr${sp[i] === best && best > 0 ? ' class="hot"' : ''}><td>${esc(SLOT_LABEL[rs[i]] || rs[i] || '')}</td><td>${id === '0' ? '<span class="muted">Empty</span>' : `${esc(shortName(id))} <span class="pp">${esc(ppos(id))}${pteam(id) ? ' · ' + esc(pteam(id)) : ''}${pj(id)}</span>`}</td><td>${f2(sp[i])}</td></tr>`).join('');
   const bn = benchOf(m);
   if (bn.length) {
     const bp = bn.reduce((a, id) => a + (m.players_points?.[id] || 0), 0);
-    h += `<tr class="sep"><td colspan="3">Bench · ${f2(bp)} pts</td></tr>` + bn.sort((x, y) => (m.players_points?.[y] || 0) - (m.players_points?.[x] || 0)).map(id => `<tr class="bn"><td>BN</td><td>${esc(shortName(id))} <span class="pp">${esc(ppos(id))}</span></td><td>${f2(m.players_points?.[id])}</td></tr>`).join('');
+    h += `<tr class="sep"><td colspan="3">Bench · ${f2(bp)} pts</td></tr>` + bn.sort((x, y) => (m.players_points?.[y] || 0) - (m.players_points?.[x] || 0)).map(id => `<tr class="bn"><td>BN</td><td>${esc(shortName(id))} <span class="pp">${esc(ppos(id))}${pj(id)}</span></td><td>${f2(m.players_points?.[id])}</td></tr>`).join('');
   }
   return `<div><h3 style="font-size:17px;margin-bottom:4px">${tn(m.roster_id)}</h3><table class="lu"><tbody>${h}</tbody></table></div>`;
 }
@@ -440,11 +487,11 @@ function renderMatchups() {
   if (!gs.length) list = `<div class="card state"><h3>No head-to-head games this week</h3><p class="muted">${w > regEnd ? 'Playoff games show here once the bracket sets the matchups.' : 'Pick another week above.'}</p></div>`;
   else list = gs.map(([a, b]) => {
     const pa = pts(a), pb = pts(b), key = w + ':' + a.matchup_id, isOpen = open.has(key);
-    const wp = winProb(a.roster_id, b.roster_id);
+    const wp = winProb(a.roster_id, b.roster_id, w);
     const row = (m, p, q, prob) => `<div class="row ${live && p > q ? 'w' : live && p < q && final ? 'l' : ''}"><div class="who">${av(T[m.roster_id])}<div><div class="n">${tn(m.roster_id)}</div><div class="m">${esc(T[m.roster_id]?.mgr)} · ${recStr(m.roster_id)}</div></div></div><div class="sc">${live ? f2(p) : pct(prob)}</div></div>`;
     const share = live ? pa / ((pa + pb) || 1) : wp;
-    const foot = live ? `<span>${final ? 'Final' : 'In progress'} · margin ${f2(Math.abs(pa - pb))}</span><span>Bench: ${f2(benchPts(a))} / ${f2(benchPts(b))}</span>` : `<span>Pre-game win odds</span><span>Avg ${f1(teamDist(a.roster_id).mean)} vs ${f1(teamDist(b.roster_id).mean)}</span>`;
-    return `<article class="card mu"><button type="button" data-open="${esc(key)}" aria-expanded="${isOpen}">${row(a, pa, pb, wp)}${row(b, pb, pa, 1 - wp)}<div class="split"><b style="width:${share * 100}%"></b></div><div class="mfoot">${foot}<span>${isOpen ? 'Hide lineups' : 'Show lineups'}</span></div></button>${isOpen ? `<div class="detail">${lineup(a)}${lineup(b)}</div>` : ''}</article>`;
+    const foot = live ? `<span>${final ? 'Final' : 'In progress'} · margin ${f2(Math.abs(pa - pb))}</span><span>Bench: ${f2(benchPts(a))} / ${f2(benchPts(b))}</span>` : (() => { const A = teamDist(a.roster_id, w), B = teamDist(b.roster_id, w); return A.proj != null && B.proj != null ? `<span>Pre-game win odds</span><span>Projected ${f1(A.proj)} vs ${f1(B.proj)}</span>` : `<span>Pre-game win odds</span><span>Avg ${f1(A.mean)} vs ${f1(B.mean)}</span>`; })();
+    return `<article class="card mu"><button type="button" data-open="${esc(key)}" aria-expanded="${isOpen}">${row(a, pa, pb, wp)}${row(b, pb, pa, 1 - wp)}<div class="split"><b style="width:${share * 100}%"></b></div><div class="mfoot">${foot}<span>${isOpen ? 'Hide lineups' : 'Show lineups'}</span></div></button>${isOpen ? `<div class="detail">${lineup(a, w)}${lineup(b, w)}</div>` : ''}</article>`;
   }).join('');
   $('#s-matchups').innerHTML = `<div class="head"><div><h2>Week ${w} matchups</h2><div class="muted small">${w > regEnd ? 'Playoffs' : 'Regular season'}${w === cur && !seasonOver ? ' · this week' : ''}. Tap a game for full lineups.</div></div></div>
   <div class="weeks" role="group" aria-label="Choose week">${weekBtns(w, 'mw', Math.max(cur, Math.min(lastWeek, Math.max(...Object.keys(W).map(Number)))))}</div>
@@ -495,7 +542,7 @@ function renderStandings() {
   const st = league.settings;
   $('#s-standings').innerHTML = `<div class="head"><div><h2>Standings</h2><div class="muted small">Top ${pt} make the playoffs (dashed line)${sim?.byes ? `, top ${sim.byes} get a bye` : ''}. Ties broken by points for. Playoffs start week ${st.playoff_week_start || 15}.</div></div></div>
   <div class="card scroll"><table class="t"><thead>${hdr}</thead><tbody>${rows}</tbody></table></div>
-  ${sim ? `<p class="note">Playoff odds: 10,000 simulations of the last ${sim.left} regular-season week${sim.left > 1 ? 's' : ''}, with each team's score drawn from its own average and spread. This week's live points count as a floor.</p>` : ''}
+  ${sim ? `<p class="note">Playoff odds: 10,000 simulations of the last ${sim.left} regular-season week${sim.left > 1 ? 's' : ''}, ${projOK ? `each team's expected score is ${Math.round(PROJ_W * 100)}% Sleeper's player projections (current roster, scored with this league's rules, so injuries and bye weeks count) and ${Math.round((1 - PROJ_W) * 100)}% its season average` : `each team's expected score is its season average (Sleeper's projections didn't load)`}, with a random swing sized to how much it has varied this season. This week's live points count as a floor.</p>` : ''}
   <div id="bracket"></div>`;
   if (cur > regEnd || seasonOver) loadBracket();
 }
@@ -761,6 +808,7 @@ async function refresh() {
   if (!league) return location.reload();
   try {
     W[cur] = await get(`/league/${LEAGUE_ID}/matchups/${cur}`);
+    for (const k in projCache) delete projCache[k];
     if (mWeek !== cur) await loadWeek(mWeek);
     sim = simulate(); stamp(); renderHero(); renderMatchups(); renderStandings();
     if (aWeek === cur) renderAwards();
