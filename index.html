@@ -210,7 +210,7 @@ const get = async (p, opts) => { const r = await fetch(API + p, opts || {cache:'
 
 let state, league, users = [], rosters = [], P = {}, W = {}, T = {}, teams = [];
 let regEnd, lastWeek, cur, doneThrough, seasonOver, slots = [], S = {}, sim = null;
-let draftCache = [];
+let draftCache = [], draftInfo = null, tgAll = false;
 let mWeek, aWeek, tab = 'matchups', open = new Set(), txCache = null, histCache = null, txFilter = 'all';
 
 /* ---------- players database (cached a day) ---------- */
@@ -727,12 +727,21 @@ function warModel() {
   }
   return {repl, ppw, par, roundWar, end};
 }
+function usedPick(d) {
+  if (!draftInfo || String(d.season) !== String(draftInfo.season) || !draftCache?.length) return null;
+  const slot = Object.entries(draftInfo.slot_to_roster_id || {}).find(([, r]) => r === d.roster_id)?.[0];
+  return slot == null ? null : draftCache.find(x => x.round === d.round && String(x.draft_slot) === String(slot)) || null;
+}
 function gradeTrades(tx) {
   const M = warModel(), out = [];
   for (const t of tx.filter(x => x.type === 'trade')) {
     const sides = (t.roster_ids || []).map(rid => {
       const players = Object.entries(t.adds || {}).filter(([, r]) => r === rid).map(([pid]) => ({pid, ...M.par(pid, rid, t.leg || 1)}));
-      const picks = (t.draft_picks || []).filter(d => d.owner_id === rid).map(d => ({d, war: M.roundWar[d.round] ?? null}));
+      const picks = (t.draft_picks || []).filter(d => d.owner_id === rid).map(d => {
+        const used = usedPick(d);
+        if (used?.player_id) { const r = M.par(used.player_id, rid, 1); return {d, used, ...r}; }
+        return {d, war: M.roundWar[d.round] ?? null};
+      });
       const faab = (t.waiver_budget || []).filter(b => b.receiver === rid).reduce((a, b) => a + (b.amount || 0), 0);
       const war = players.reduce((a, x) => a + x.war, 0) + picks.reduce((a, x) => a + (x.war || 0), 0);
       return {rid, players, picks, faab, war};
@@ -744,13 +753,31 @@ function gradeTrades(tx) {
   }
   return {M, list: out};
 }
+function traderBoard(G) {
+  const b = {};
+  for (const g of G.list) {
+    const tot = g.sides.reduce((a, s) => a + s.war, 0);
+    for (const s of g.sides) {
+      const x = b[s.rid] ??= {n: 0, net: 0, w: 0, l: 0, e: 0};
+      const others = (tot - s.war) / (g.sides.length - 1);
+      x.n++; x.net += s.war - others;
+      g.win === s.rid ? x.w++ : g.win ? x.l++ : x.e++;
+    }
+  }
+  const ids = Object.keys(b).map(Number).sort((a, c) => b[c].net - b[a].net);
+  if (!ids.length) return '';
+  const best = ids[0], worst = ids[ids.length - 1];
+  return `<div class="grid2" style="margin-bottom:16px"><div class="card scroll"><table class="t"><thead><tr><th>#</th><th>Trader</th><th>Trades</th><th>Won-lost-even</th><th>Net WAR</th></tr></thead><tbody>${ids.map((r, i) => `<tr><td>${i + 1}</td><td class="tn">${tn(r)}</td><td>${b[r].n}</td><td>${b[r].w}-${b[r].l}-${b[r].e}</td><td class="${b[r].net > .05 ? 'up' : b[r].net < -.05 ? 'dn' : ''}">${b[r].net >= 0 ? '+' : ''}${b[r].net.toFixed(2)}</td></tr>`).join('')}</tbody></table></div>
+  <aside class="card side"><h3>Trade desk</h3><ul class="facts"><li>Shark of the league: <b>${tn(best)}</b>, up ${b[best].net.toFixed(2)} wins across ${b[best].n} trades.</li><li>Easiest mark: <b>${tn(worst)}</b>, down ${Math.abs(b[worst].net).toFixed(2)} wins across ${b[worst].n} trades.</li>${(() => { const f = G.list.slice().sort((a, c) => c.gap - a.gap)[0]; return f?.win ? `<li>Biggest heist: week ${esc(f.t.leg)}, <b>${tn(f.win)}</b> came out ${f.gap.toFixed(2)} wins ahead.</li>` : ''; })()}</ul></aside></div>`;
+}
 function tradeCards(G) {
   if (!G.list.length) return '<div class="card state"><h3>No trades this season</h3><p class="muted">Nothing to grade yet.</p></div>';
   const fw = x => (x >= 0 ? '+' : '') + x.toFixed(2);
-  return G.list.map(g => {
+  const list = tgAll ? G.list : G.list.slice(0, 8);
+  return list.map(g => {
     const sides = g.sides.map(s => {
       const rows = s.players.map(x => `<tr><td>${esc(shortName(x.pid))} <span class="pp">${esc(ppos(x.pid))}</span><div class="pp">${x.wk ? `${x.wk} start${x.wk > 1 ? 's' : ''}, ${f1(x.raw)} pts` : 'Never started'}</div></td><td class="${x.war > 0 ? 'up' : x.war < 0 ? 'dn' : ''}">${fw(x.war)}</td></tr>`)
-        .concat(s.picks.map(x => `<tr><td>${x.d.roster_id != null && T[x.d.roster_id] ? tn(x.d.roster_id) + "'s " : ''}${esc(x.d.season)} round ${esc(x.d.round)}<div class="pp">Pick, next-season estimate</div></td><td>${x.war == null ? '<span class="muted">n/a</span>' : fw(x.war)}</td></tr>`))
+        .concat(s.picks.map(x => `<tr><td>${x.d.roster_id != null && T[x.d.roster_id] ? tn(x.d.roster_id) + "'s " : ''}${esc(x.d.season)} round ${esc(x.d.round)}<div class="pp">${x.used ? `Became ${esc(shortName(x.used.player_id))}${x.wk ? `: ${x.wk} start${x.wk > 1 ? 's' : ''}, ${f1(x.raw)} pts` : ', never started'}` : 'Future pick, estimated value'}</div></td><td class="${x.used && x.war > 0 ? 'up' : x.used && x.war < 0 ? 'dn' : ''}">${x.war == null ? '<span class="muted">n/a</span>' : fw(x.war)}</td></tr>`))
         .concat(s.faab ? [`<tr><td>$${s.faab} FAAB</td><td class="muted">–</td></tr>`] : []).join('');
       return `<div class="${g.win === s.rid ? 'tw' : ''}"><div class="tsh"><b>${tn(s.rid)}</b><span class="num">${fw(s.war)} WAR</span></div><table class="lu"><tbody>${rows || '<tr><td class="muted">Nothing</td><td></td></tr>'}</tbody></table></div>`;
     }).join('');
@@ -766,7 +793,7 @@ async function renderMoves() {
       const wks = Array.from({length: Math.max(1, Math.min(cur, lastWeek))}, (_, i) => i + 1);
       const res = await Promise.all(wks.map(w => get(`/league/${LEAGUE_ID}/transactions/${w}`).catch(() => [])));
       txCache = res.flat().filter(t => t.status === 'complete').sort((a, b) => (b.status_updated || b.created) - (a.status_updated || a.created));
-      draftCache = league.draft_id ? await get(`/draft/${league.draft_id}/picks`).catch(() => []) : [];
+      [draftCache, draftInfo] = league.draft_id ? await Promise.all([get(`/draft/${league.draft_id}/picks`).catch(() => []), get(`/draft/${league.draft_id}`).catch(() => null)]) : [[], null];
     } catch (e) { el.innerHTML = `<div class="card state"><h3>Couldn't load transactions</h3><button class="fbtn" type="button" onclick="location.reload()">Reload</button></div>`; return; }
   }
   const tx = txCache, budget = league.settings.waiver_budget || 0;
@@ -802,8 +829,9 @@ async function renderMoves() {
   ${awCards(A)}
   <h2 style="margin-top:32px">Trade report card</h2>
   <div class="muted small" style="margin-bottom:12px">Who won each deal, in wins above replacement (WAR) through week ${G.M.end}. Players count only for weeks their new team started them.</div>
-  <div class="feed">${tradeCards(G)}</div>
-  <details class="note" style="margin-top:12px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">How WAR is worked out</summary><p>Each player's points in his new team's starting lineup after the trade, minus what a replacement-level player at his position scored that week. Replacement level is the best player at each position who wasn't good enough to start for anyone in the league that week, averaged over the season: ${Object.entries(G.M.repl).filter(([p]) => p).map(([p, v]) => `${esc(p)} ${f1(v)}`).join(', ')} points. Those extra points become wins at ${f1(G.M.ppw)} points per win, based on how much weekly scores in this league vary. Draft picks are valued at what the players this league drafted in that round have produced this season, scaled to a full season, so they're rough estimates.</p></details>
+  ${traderBoard(G)}
+  <div class="feed">${tradeCards(G)}</div>${G.list.length > 8 ? `<button type="button" class="fbtn" id="tgmore" style="margin-top:12px">${tgAll ? 'Show fewer trades' : `Show all ${G.list.length} trades`}</button>` : ''}
+  <details class="note" style="margin-top:12px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">How WAR is worked out</summary><p>Each player's points in his new team's starting lineup after the trade, minus what a replacement-level player at his position scored that week. Replacement level is the best player at each position who wasn't good enough to start for anyone in the league that week, averaged over the season: ${Object.entries(G.M.repl).filter(([p]) => p).map(([p, v]) => `${esc(p)} ${f1(v)}`).join(', ')} points. Those extra points become wins at ${f1(G.M.ppw)} points per win, based on how much weekly scores in this league vary. A pick that's already been used counts as the player it became, graded the same way. A future pick is valued at what this league's ${esc(draftInfo?.season || league.season)} draft picks in that round have produced, scaled to a full season, so those are rough estimates.</p></details>
   <h2 style="margin-top:32px">All moves</h2>
   <div class="grid2" style="margin-top:12px"><div><div class="filters" style="margin-bottom:12px">${fb('all', 'All')}${fb('trade', 'Trades')}${fb('waiver', 'Waivers')}${fb('free_agent', 'Free agents')}</div><div class="feed">${feed}</div></div>
   <aside class="card side"><h3>FAAB left</h3><table class="t"><thead><tr><th>Team</th><th></th><th>Left</th></tr></thead><tbody>${teams.map(t => t.rid).sort((a, b) => faab[b] - faab[a]).map(r => `<tr><td class="tn">${tn(r)}</td><td></td><td>$${faab[r]}</td></tr>`).join('')}</tbody></table><p class="note">Out of $${budget}.</p></aside></div>`;
@@ -887,7 +915,8 @@ document.addEventListener('click', e => {
   const o = e.target.closest('[data-open]'); if (o) { const k = o.dataset.open; open.has(k) ? open.delete(k) : open.add(k); renderMatchups(); return; }
   const mw = e.target.closest('[data-mw]'); if (mw) { mWeek = +mw.dataset.mw; loadWeek(mWeek).then(renderMatchups); return; }
   const aw = e.target.closest('[data-aw]'); if (aw) { aWeek = +aw.dataset.aw; loadWeek(aWeek).then(renderAwards); return; }
-  const f = e.target.closest('[data-f]'); if (f) { txFilter = f.dataset.f; renderMoves(); }
+  const f = e.target.closest('[data-f]'); if (f) { txFilter = f.dataset.f; renderMoves(); return; }
+  if (e.target.closest('#tgmore')) { tgAll = !tgAll; renderMoves(); }
 });
 async function loadWeek(w) { if (!W[w]) W[w] = await get(`/league/${LEAGUE_ID}/matchups/${w}`).catch(() => []); }
 async function refresh() {
