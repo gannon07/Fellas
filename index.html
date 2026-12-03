@@ -856,7 +856,7 @@ function itemRow(l, g) {
   else {
     const [, season, round, oo] = l.key.split(':');
     label = `${g.oname(oo)}'s ${esc(season)} round ${esc(round)}`;
-    if (v.became) sub.push(`Became ${esc(shortName(v.became))}: ${startTxt(v)}`);
+    if (v.became) { sub.push(`Became ${esc(shortName(v.became))}: ${startTxt(v.sub || v)}`); if (v.sub?.via) sub.push(`then flipped in ${esc(v.sub.via.x.season)} week ${esc(v.sub.via.w)}: ${fw(v.sub.flip)} from the return`); }
     else if (v.est) sub.push('Future pick, estimated value');
     else if (!v.via) sub.push('Used by another team');
   }
