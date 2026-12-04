@@ -1124,23 +1124,34 @@ const AGE_CURVE = {
   QB: a => a <= 33 ? 1 : a <= 35 ? .95 : .87
 };
 const page = id => P[id]?.[3];
+/* draft-value baseline: the last player at each position taken in the first 10 rounds. Position mix from the
+   FantasyPros 2026 PPR consensus top 100 (44 WR, 33 RB, 13 QB, 10 TE), scaled to league size. */
+const FP_TOP100 = {WR: 44, RB: 33, QB: 13, TE: 10};
 function keeperModel() {
   const end = Math.min(doneThrough, regEnd), M = seasonModel({W, end});
   const got = {};
   for (let w = 1; w <= end; w++) for (const m of (W[w] || [])) for (const [id, v] of Object.entries(m.players_points || {})) {
     const g = got[id] ??= {sum: 0, n: 0}; if (v) { g.sum += v; g.n++; }
   }
+  const rateOf = id => {
+    const g = got[id] || {sum: 0, n: 0}, pos = ppos(id), pj = [];
+    if (!seasonOver) for (let w = Math.max(cur, 1); w <= regEnd; w++) { const p = pproj(w, id); if (p > 0) pj.push(p); }
+    const pr = pj.length ? pj.reduce((a, b) => a + b, 0) / pj.length : null;
+    const shr = g.n ? (g.sum + (M.repl[pos] || 0) * 2) / (g.n + 2) : null; // a few big weeks don't make a star
+    return {g, pr, rate: shr != null && pr != null ? .5 * shr + .5 * pr : shr ?? pr ?? 0};
+  };
+  // baseline per position from every player we have numbers for (rostered this season or projected)
+  const pool = new Set([...Object.keys(got), ...Object.keys(PROJ[cur] || PROJ[regEnd] || {})]), byPos = {};
+  for (const id of pool) { const pos = ppos(id); if (FP_TOP100[pos]) (byPos[pos] ??= []).push(rateOf(id).rate); }
+  const scale = (league.settings?.num_teams || teams.length || 10) / 10, base = {};
+  for (const [pos, n] of Object.entries(FP_TOP100)) { const a = (byPos[pos] || []).sort((x, y) => y - x); base[pos] = a.length ? a[Math.min(a.length, Math.round(n * scale)) - 1] : (M.repl[pos] || 0); }
+  M.base = base;
   const vals = {}, info = {};
   for (const t of teams) {
     const ids = [...new Set([...(t.r.players || []), ...(t.r.reserve || [])])].filter(id => id && id !== '0');
     for (const id of ids) {
-      const pos = ppos(id), repl = M.repl[pos] || 0, g = got[id] || {sum: 0, n: 0};
+      const pos = ppos(id), {g, pr, rate} = rateOf(id), repl = base[pos] || 0;
       const ppg = g.n ? g.sum / g.n : null;
-      let pj = [], pr = null;
-      if (!seasonOver) for (let w = Math.max(cur, 1); w <= regEnd; w++) { const p = pproj(w, id); if (p > 0) pj.push(p); }
-      if (pj.length) pr = pj.reduce((a, b) => a + b, 0) / pj.length;
-      const shr = g.n ? (g.sum + repl * 2) / (g.n + 2) : null; // a few big weeks don't make a star
-      const rate = shr != null && pr != null ? .5 * shr + .5 * pr : shr ?? pr ?? 0;
       const age = page(id), curve = AGE_CURVE[pos];
       const ageF = curve && age ? curve(age + 1) : 1;
       const v = curve ? (rate - repl) * ageF : -99; // kickers and defences are never worth a keeper slot
@@ -1195,7 +1206,7 @@ async function renderKeepers() {
   </div>
   <div class="filters" style="margin-bottom:14px"><button type="button" class="fbtn" data-kt="all" aria-pressed="${kTeam === 'all'}">All teams</button>${byTeam.map(x => `<button type="button" class="fbtn" data-kt="${x.t.rid}" aria-pressed="${kTeam === String(x.t.rid)}">${tn(x.t.rid)}</button>`).join('')}</div>
   <div class="kp">${view.map(teamCard).join('')}</div>
-  <details class="note" style="margin-top:16px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">How keeper chances are worked out</summary><p>Keeper value is points per game above a replacement-level starter at the same position (this season: ${Object.entries(KM.M.repl).filter(([p]) => AGE_CURVE[p]).map(([p, v]) => `${esc(p)} ${f1(v)}`).join(', ')}). It blends what he's scored this season, pulled toward replacement level when he's only played a few games, with Sleeper's projections for the rest of the season, then adjusts for his age next year: running backs fade from 27, receivers from 29, tight ends from 31, quarterbacks from 34. Kickers and defences are never counted. The chance is how often he finishes in his team's top two after adding the kind of guesswork real managers bring (gut feel, injuries, offseason news), over 4,000 runs. These are estimates, not Sleeper data: they don't know about injuries that end a season, contracts, or rookies coming in, and they'll shift as the season plays out.</p></details>`;
+  <details class="note" style="margin-top:16px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">How keeper chances are worked out</summary><p>Keeper value is points per game above the last player at his position who'd go in the first 10 rounds of a draft, the way most draft rankings value players. How many go at each position follows the FantasyPros PPR consensus top 100: 44 WR, 33 RB, 13 QB, 10 TE. That puts the bar this season at ${Object.entries(KM.M.base).map(([p, v]) => `${esc(p)} ${f1(v)}`).join(', ')} points per game. It blends what he's scored this season, pulled toward replacement level when he's only played a few games, with Sleeper's projections for the rest of the season, then adjusts for his age next year: running backs fade from 27, receivers from 29, tight ends from 31, quarterbacks from 34. Kickers and defences are never counted. The chance is how often he finishes in his team's top two after adding the kind of guesswork real managers bring (gut feel, injuries, offseason news), over 4,000 runs. These are estimates, not Sleeper data: they don't know about injuries that end a season, contracts, or rookies coming in, and they'll shift as the season plays out.</p></details>`;
 }
 
 /* ---------- routing & events ---------- */
