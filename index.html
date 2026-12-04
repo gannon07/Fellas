@@ -153,6 +153,15 @@ table.t{width:100%;border-collapse:collapse;font-size:15px}
 .fbtn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 12px;min-height:44px;font-weight:600}
 .fbtn[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
 
+.kp{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
+.kp .card{padding:14px 16px}
+.kp .hd{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.kp .hd .n{font-weight:600;line-height:1.2}.kp .hd .m{font-size:13px;color:var(--muted)}
+.kp .lu td:first-child{width:38px}
+.kp tr.keep td{background:#f1f8f4}.kp tr.keep td:first-child{box-shadow:inset 3px 0 0 var(--win)}
+.kp tr.cutk td{border-bottom:2px dashed var(--acc)}
+.chance{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.chance i{display:block;width:44px;height:6px;border-radius:3px;background:#e7ebe6;overflow:hidden}.chance i b{display:block;height:100%;background:var(--turf2)}
 /* bracket */
 .brk{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,1fr);gap:16px;overflow-x:auto}
 .brk .rd h3{font-size:17px;margin-bottom:8px;color:var(--muted)}
@@ -183,6 +192,7 @@ footer{border-top:1px solid var(--line);padding:22px 0 40px;font-size:13px;color
   <button class="tab" role="tab" data-t="matchups">Matchups</button>
   <button class="tab" role="tab" data-t="standings">Standings &amp; playoff odds</button>
   <button class="tab" role="tab" data-t="power">Power rankings</button>
+  <button class="tab" role="tab" data-t="keepers">Rosters &amp; keepers</button>
   <button class="tab" role="tab" data-t="awards">Awards &amp; records</button>
   <button class="tab" role="tab" data-t="moves">Trades &amp; waivers</button>
   <button class="tab" role="tab" data-t="drafts">Draft grades</button>
@@ -192,6 +202,7 @@ footer{border-top:1px solid var(--line);padding:22px 0 40px;font-size:13px;color
   <section id="s-matchups"><div class="mlist"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></section>
   <section id="s-standings" hidden></section>
   <section id="s-power" hidden></section>
+  <section id="s-keepers" hidden></section>
   <section id="s-awards" hidden></section>
   <section id="s-moves" hidden></section>
   <section id="s-drafts" hidden></section>
@@ -218,7 +229,7 @@ let mWeek, aWeek, tab = 'matchups', open = new Set(), txCache = null, histCache 
 
 /* ---------- players database (cached a day) ---------- */
 async function loadPlayers() {
-  const KEY = 'fellas_players_v1';
+  const KEY = 'fellas_players_v2';
   try { const c = JSON.parse(localStorage.getItem(KEY)); if (c && Date.now() - c.t < 864e5) return c.d; } catch (e) {}
   const r = await fetch(API + '/players/nfl');
   if (!r.ok || !r.body) throw new Error('players');
@@ -227,7 +238,7 @@ async function loadPlayers() {
   const raw = JSON.parse(await new Blob(parts).text()); const d = {};
   for (const [id, p] of Object.entries(raw)) {
     const n = p.full_name || [p.first_name, p.last_name].filter(Boolean).join(' ');
-    d[id] = [n || id, p.position || '', p.team || ''];
+    d[id] = [n || id, p.position || '', p.team || '', p.age ?? null, p.years_exp ?? null, p.injury_status || ''];
   }
   try { localStorage.setItem(KEY, JSON.stringify({t: Date.now(), d})); } catch (e) {}
   return d;
@@ -1100,8 +1111,95 @@ async function renderHistory() {
   <div class="card scroll">${h2h}</div>`;
 }
 
+/* ---------- rosters & keepers ----------
+   Keeper value: points per game above a replacement starter at his position, from this season's results blended with
+   Sleeper's rest-of-season projections, then adjusted for age next season. Keepers cost the last two rounds for everyone,
+   so value alone decides. Chance of being kept: how often he lands in his team's top two when each value gets
+   a realistic amount of manager guesswork added (4,000 runs). */
+let kTeam = 'all', keepPicks = null, KM = null;
+const AGE_CURVE = {
+  RB: a => a <= 25 ? 1.04 : a === 26 ? 1 : a === 27 ? .94 : a === 28 ? .87 : a === 29 ? .79 : .7,
+  WR: a => a <= 26 ? 1.04 : a <= 28 ? 1 : a === 29 ? .95 : a === 30 ? .9 : a === 31 ? .83 : .75,
+  TE: a => a <= 27 ? 1.03 : a <= 30 ? 1 : a === 31 ? .92 : .82,
+  QB: a => a <= 33 ? 1 : a <= 35 ? .95 : .87
+};
+const page = id => P[id]?.[3];
+function keeperModel() {
+  const end = Math.min(doneThrough, regEnd), M = seasonModel({W, end});
+  const got = {};
+  for (let w = 1; w <= end; w++) for (const m of (W[w] || [])) for (const [id, v] of Object.entries(m.players_points || {})) {
+    const g = got[id] ??= {sum: 0, n: 0}; if (v) { g.sum += v; g.n++; }
+  }
+  const vals = {}, info = {};
+  for (const t of teams) {
+    const ids = [...new Set([...(t.r.players || []), ...(t.r.reserve || [])])].filter(id => id && id !== '0');
+    for (const id of ids) {
+      const pos = ppos(id), repl = M.repl[pos] || 0, g = got[id] || {sum: 0, n: 0};
+      const ppg = g.n ? g.sum / g.n : null;
+      let pj = [], pr = null;
+      if (!seasonOver) for (let w = Math.max(cur, 1); w <= regEnd; w++) { const p = pproj(w, id); if (p > 0) pj.push(p); }
+      if (pj.length) pr = pj.reduce((a, b) => a + b, 0) / pj.length;
+      const shr = g.n ? (g.sum + repl * 2) / (g.n + 2) : null; // a few big weeks don't make a star
+      const rate = shr != null && pr != null ? .5 * shr + .5 * pr : shr ?? pr ?? 0;
+      const age = page(id), curve = AGE_CURVE[pos];
+      const ageF = curve && age ? curve(age + 1) : 1;
+      const v = curve ? (rate - repl) * ageF : -99; // kickers and defences are never worth a keeper slot
+      vals[id] = v; info[id] = {rid: t.rid, pos, ppg, gp: g.n, pr, age, ageF, v, repl};
+    }
+  }
+  // chance of being kept
+  for (const t of teams) {
+    const ids = Object.keys(info).filter(id => info[id].rid === t.rid), hit = Object.fromEntries(ids.map(id => [id, 0]));
+    const N = 4000;
+    for (let k = 0; k < N; k++) {
+      let a = null, b = null, av = -1e9, bv = -1e9;
+      for (const id of ids) { const v = vals[id]; if (v < -50) continue; const x = v + (1.6 + .15 * Math.abs(v)) * randn();
+        if (x > av) { b = a; bv = av; a = id; av = x; } else if (x > bv) { b = id; bv = x; } }
+      if (a) hit[a]++; if (b) hit[b]++;
+    }
+    for (const id of ids) info[id].chance = hit[id] / N;
+  }
+  return {info, M, end};
+}
+async function renderKeepers() {
+  const el = $('#s-keepers');
+  if (!Object.keys(P).length) { el.innerHTML = `<div class="card state"><h3>Player list didn't load</h3><p class="muted">Refresh the page to try again.</p></div>`; return; }
+  if (!keepPicks) { el.innerHTML = `<div class="mlist"><div class="skel"></div><div class="skel"></div></div>`;
+    keepPicks = league.draft_id ? await get(`/draft/${league.draft_id}/picks`).catch(() => []) : []; }
+  if (!KM) KM = keeperModel();
+  const {info, end} = KM, keptNow = new Set(keepPicks.filter(isKeeper).map(d => d.player_id));
+  const nextYr = +league.season + 1;
+  const byTeam = teams.map(t => {
+    const ids = Object.keys(info).filter(id => info[id].rid === t.rid).sort((a, b) => info[b].chance - info[a].chance || info[b].v - info[a].v);
+    const top2 = ids.slice(0, 2), score = top2.reduce((a, id) => a + Math.max(0, info[id].v), 0);
+    return {t, ids, top2, score};
+  });
+  const rankT = byTeam.slice().sort((a, b) => b.score - a.score);
+  const all = Object.keys(info).filter(id => info[id].v > -50).sort((a, b) => info[b].v - info[a].v).slice(0, 20);
+  const posTag = id => `<span class="tag${['RB', 'WR'].includes(info[id].pos) ? '' : ' o'}">${esc(info[id].pos || '–')}</span>`;
+  const sub = id => { const i = info[id], b = [];
+    b.push([pteam(id) || 'FA', i.age ? 'age ' + i.age : null].filter(Boolean).join(' · '));
+    b.push(i.gp ? `${f1(i.ppg)} pts/gm in ${i.gp}` : 'no games yet');
+    if (i.pr != null) b.push(`proj ${f1(i.pr)}`);
+    if (keptNow.has(id)) b.push(`kept for ${league.season}`);
+    if (P[id]?.[5]) b.push(esc(P[id][5]));
+    return b.join(' · '); };
+  const chance = c => `<div class="chance"><i><b style="width:${Math.round(c * 100)}%"></b></i>${c >= .995 ? '99%+' : c > 0 && c < .01 ? '<1%' : pct(c)}</div>`;
+  const teamCard = x => `<article class="card"><div class="hd">${av(x.t)}<div><div class="n">${tn(x.t.rid)}</div><div class="m">${esc(x.t.mgr)} · projected keepers: ${x.top2.map(id => esc(shortName(id))).join(' & ') || 'none'}</div></div></div>
+    <table class="lu"><tbody>${x.ids.map((id, i) => `<tr class="${i < 2 ? 'keep' : ''}${i === 1 ? ' cutk' : ''}"><td>${posTag(id)}</td><td>${esc(pname(id))}<div class="pp">${sub(id)}</div></td><td>${info[id].v > -50 ? chance(info[id].chance) : '<span class="muted">–</span>'}</td></tr>`).join('')}</tbody></table></article>`;
+  const view = kTeam === 'all' ? byTeam : byTeam.filter(x => String(x.t.rid) === kTeam);
+  el.innerHTML = `<div class="head"><div><h2>Rosters &amp; likely keepers</h2><div class="muted small">Each team keeps two players for ${nextYr}, using its last two picks (rounds 13 and 14). Same cost for everyone, so it comes down to who's worth the most next year. Through week ${end}${projOK && !seasonOver ? ', plus projections for the rest of the season' : ''}.</div></div></div>
+  <div class="grid2" style="margin-bottom:26px">
+    <div class="card scroll"><table class="t"><thead><tr><th>#</th><th>Best keeper pairs</th><th>Keeper value</th></tr></thead><tbody>${rankT.map((x, i) => `<tr><td>${i + 1}</td><td class="tn"><div style="display:flex;gap:10px;align-items:center">${av(x.t)}<div><div class="n">${tn(x.t.rid)}</div><div class="m">${x.top2.map(id => esc(pname(id))).join(' & ')}</div></div></div></td><td><div class="meter"><i><b style="width:${rankT[0].score ? x.score / rankT[0].score * 100 : 0}%"></b></i>${f1(x.score)}</div></td></tr>`).join('')}</tbody></table></div>
+    <div class="card side"><h3>Top 20 keeper values in the league</h3><ol class="small" style="margin:0;padding-left:22px;display:grid;gap:4px">${all.map(id => `<li><b>${esc(pname(id))}</b> <span class="muted">${esc(info[id].pos)} · ${tn(info[id].rid)} · ${f1(info[id].v)} · ${pct(info[id].chance)} kept</span></li>`).join('')}</ol></div>
+  </div>
+  <div class="filters" style="margin-bottom:14px"><button type="button" class="fbtn" data-kt="all" aria-pressed="${kTeam === 'all'}">All teams</button>${byTeam.map(x => `<button type="button" class="fbtn" data-kt="${x.t.rid}" aria-pressed="${kTeam === String(x.t.rid)}">${tn(x.t.rid)}</button>`).join('')}</div>
+  <div class="kp">${view.map(teamCard).join('')}</div>
+  <details class="note" style="margin-top:16px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">How keeper chances are worked out</summary><p>Keeper value is points per game above a replacement-level starter at the same position (this season: ${Object.entries(KM.M.repl).filter(([p]) => AGE_CURVE[p]).map(([p, v]) => `${esc(p)} ${f1(v)}`).join(', ')}). It blends what he's scored this season, pulled toward replacement level when he's only played a few games, with Sleeper's projections for the rest of the season, then adjusts for his age next year: running backs fade from 27, receivers from 29, tight ends from 31, quarterbacks from 34. Kickers and defences are never counted. The chance is how often he finishes in his team's top two after adding the kind of guesswork real managers bring (gut feel, injuries, offseason news), over 4,000 runs. These are estimates, not Sleeper data: they don't know about injuries that end a season, contracts, or rookies coming in, and they'll shift as the season plays out.</p></details>`;
+}
+
 /* ---------- routing & events ---------- */
-const TABS = ['matchups', 'standings', 'power', 'awards', 'moves', 'drafts', 'history'];
+const TABS = ['matchups', 'standings', 'power', 'keepers', 'awards', 'moves', 'drafts', 'history'];
 function route() {
   const h = location.hash.slice(1); tab = TABS.includes(h) ? h : 'matchups';
   document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', b.dataset.t === tab));
@@ -1110,6 +1208,7 @@ function route() {
   if (tab === 'moves') renderMoves();
   if (tab === 'history') renderHistory();
   if (tab === 'drafts') renderDrafts();
+  if (tab === 'keepers') renderKeepers();
   if (tab === 'power') drawScatter();
 }
 addEventListener('hashchange', route);
@@ -1121,6 +1220,7 @@ document.addEventListener('click', e => {
   const f = e.target.closest('[data-f]'); if (f) { txFilter = f.dataset.f; renderMoves(); return; }
   if (e.target.closest('#tgmore')) { tgAll = !tgAll; const b = $('#tgmore'); b.textContent = tgAll ? 'Show fewer trades' : `Show all ${document.querySelectorAll('#tgfeed article').length} trades`; applyTg(); return; }
   const dgs = e.target.closest('[data-dgs]'); if (dgs) { dgSeason = dgs.dataset.dgs; renderDrafts(); return; }
+  const kt = e.target.closest('[data-kt]'); if (kt) { kTeam = kt.dataset.kt; renderKeepers(); return; }
   const tgs = e.target.closest('[data-tgs]'); if (tgs) { tgSeason = tgs.dataset.tgs; tgAll = false; renderMoves(); }
 });
 async function loadWeek(w) { if (!W[w]) W[w] = await get(`/league/${LEAGUE_ID}/matchups/${w}`).catch(() => []); }
