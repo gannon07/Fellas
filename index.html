@@ -696,7 +696,7 @@ function renderAwards() {
 
 /* ---------- transactions ---------- */
 /* ---------- trade grades: wins above replacement, across seasons, with keepers ---------- */
-let seasonsCache = null, tgSeason = 'all', tgQuery = '', dgQuery = '';
+let seasonsCache = null, tgTeam = 'all', tgSeason = 'all', tgQuery = '', dgQuery = '';
 const ownerRaw = (owner, x) => { const t = teams.find(q => q.owner === owner); return t ? t.name + ' ' + t.mgr : (x.us.find(u => u.user_id === owner)?.display_name || ''); };
 const isKeeper = d => d.is_keeper === true || d.metadata?.is_keeper === 'true';
 async function loadSeasons() {
@@ -960,7 +960,9 @@ async function renderMoves() {
   let G = null, gErr = false;
   if (!seasonsCache) el.insertAdjacentHTML('beforeend', '<p class="note" role="status">Grading trades from every season…</p>');
   try { await loadSeasons(); G = gradeTrades(); } catch (e) { console.error(e); gErr = true; }
-  const gl = G ? G.list.filter(g => tgSeason === 'all' || g.season === tgSeason) : [];
+  const glS = G ? G.list.filter(g => tgSeason === 'all' || g.season === tgSeason) : [];
+  const gl = glS.filter(g => tgTeam === 'all' || g.sides.some(s => s.owner === tgTeam)).map(g => tgTeam === 'all' ? g : {...g, sides: g.sides.slice().sort((a, b) => (b.owner === tgTeam) - (a.owner === tgTeam))});
+  const tgTeamName = tgTeam === 'all' ? '' : (teams.find(t => t.owner === tgTeam) ? tn(teams.find(t => t.owner === tgTeam).rid) : 'that team');
   const fb = (k, l) => `<button type="button" class="fbtn" data-f="${k}" aria-pressed="${txFilter === k}">${l}</button>`;
   el.innerHTML = `<div class="head"><div><h2>Trades &amp; waivers</h2><div class="muted small">${tx.length} completed moves this season.</div></div></div>
   ${awCards(A)}
@@ -968,7 +970,9 @@ async function renderMoves() {
   ${gErr ? '<div class="card state"><h3>Couldn\'t grade trades</h3><p class="muted">Sleeper didn\'t send everything. Try again in a minute.</p></div>' : `<div class="muted small" style="margin-bottom:12px">Every trade in league history, graded in wins above replacement (WAR). Each player or pick earns what it gave its new team in starts, including seasons it was kept, plus its share of whatever it was later traded for.</div>
   <label class="srch"><span>Search trades</span><input type="search" id="tgq" placeholder="Player or team, e.g. Jefferson" value="${esc(tgQuery)}" autocomplete="off"></label>
   <div class="filters" style="margin-bottom:12px">${['all', ...G.seasons].map(k => `<button type="button" class="fbtn" data-tgs="${esc(k)}" aria-pressed="${tgSeason === k}">${k === 'all' ? 'All seasons' : esc(k)}</button>`).join('')}</div>
-  ${traderBoard(G, gl)}
+  <div class="filters" style="margin-bottom:12px"><button type="button" class="fbtn" data-tgt="all" aria-pressed="${tgTeam === 'all'}">All teams</button>${teams.map(t => `<button type="button" class="fbtn" data-tgt="${esc(t.owner)}" aria-pressed="${tgTeam === t.owner}">${tn(t.rid)}</button>`).join('')}</div>
+  ${traderBoard(G, glS)}
+  ${tgTeam !== 'all' ? `<p class="note" style="margin:0 0 8px">${gl.length ? `${gl.length} trade${gl.length > 1 ? 's' : ''} involving <b>${tgTeamName}</b>${tgSeason === 'all' ? '' : ' in ' + esc(tgSeason)}, their side shown first.` : `${tgTeamName} hasn't made a trade${tgSeason === 'all' ? ' yet' : ' in ' + esc(tgSeason)}.`}</p>` : ''}
   <p class="note" id="tgcount" role="status" style="margin:0 0 8px"></p><div class="feed" id="tgfeed">${tradeCards(G, gl)}</div>${gl.length > 8 ? `<button type="button" class="fbtn" id="tgmore" style="margin-top:12px">${tgAll ? 'Show fewer trades' : `Show all ${gl.length} trades`}</button>` : ''}`}
   ${G ? `<details class="note" style="margin-top:12px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">How WAR is worked out</summary><p>A player earns his points in his new team's starting lineup, minus what a replacement-level player at his position scored that week. If the team keeps him (two keepers each), his starts the next season count too. If they trade him on, he also earns his share of what came back, split by how much each piece they sent out went on to be worth. Replacement level is the best player at each position who wasn't good enough to start for anyone in the league that week, averaged over each season. This season: ${Object.entries(G.M.repl).filter(([p]) => p).map(([p, v]) => `${esc(p)} ${f1(v)}`).join(', ')} points. Those extra points become wins at ${f1(G.M.ppw)} points per win, based on how much weekly scores in this league vary, worked out separately for each season. A pick that's already been used counts as the player it became, graded the same way. A future pick is valued at what this league's past picks in that round produced: non-keeper picks only, since the top keepers never reach the draft, plus any seasons those players were later kept. Future picks are estimates.</p></details>` : ''}
   <h2 style="margin-top:32px">All moves</h2>
@@ -1116,7 +1120,23 @@ async function renderHistory() {
    Sleeper's rest-of-season projections, then adjusted for age next season. Keepers cost the last two rounds for everyone,
    so value alone decides. Chance of being kept: how often he lands in his team's top two when each value gets
    a realistic amount of manager guesswork added (4,000 runs). */
-let kTeam = 'all', keepPicks = null, KM = null;
+let kTeam = 'all', keepPicks = null, KM = null, DYN = null;
+/* dynasty values: FantasyCalc (values from real dynasty trades), set to this league's size, 1 QB, PPR. Cached a day. */
+const DYN_W = .6; // share of keeper value from dynasty values; the rest from this season's production
+async function loadDyn() {
+  if (DYN) return DYN;
+  const nt = league.settings?.num_teams || teams.length || 10, ppr = league.scoring_settings?.rec ?? 1;
+  const nq = (league.roster_positions || []).filter(x => x === 'QB' || x === 'SUPER_FLEX').length || 1;
+  const url = `https://api.fantasycalc.com/values/current?isDynasty=true&numQbs=${nq}&numTeams=${nt}&ppr=${ppr}`, KEY = 'fellas_dyn_v1:' + url;
+  try { const c = JSON.parse(localStorage.getItem(KEY)); if (c && Date.now() - c.t < 864e5) return DYN = c.d; } catch (e) {}
+  try {
+    const r = await fetch(url); if (!r.ok) throw new Error(r.status);
+    const d = {}; let rank = 0;
+    for (const e of (await r.json()).filter(e => e?.player?.sleeperId && ['QB', 'RB', 'WR', 'TE'].includes(e.player.position)).sort((a, b) => b.value - a.value)) d[e.player.sleeperId] = [++rank, e.value];
+    try { localStorage.setItem(KEY, JSON.stringify({t: Date.now(), d})); } catch (e) {}
+    return DYN = d;
+  } catch (e) { console.warn('dynasty values', e); return DYN = {}; }
+}
 const AGE_CURVE = {
   RB: a => a <= 25 ? 1.04 : a === 26 ? 1 : a === 27 ? .94 : a === 28 ? .87 : a === 29 ? .79 : .7,
   WR: a => a <= 26 ? 1.04 : a <= 28 ? 1 : a === 29 ? .95 : a === 30 ? .9 : a === 31 ? .83 : .75,
@@ -1146,6 +1166,11 @@ function keeperModel() {
   const scale = (league.settings?.num_teams || teams.length || 10) / 10, base = {};
   for (const [pos, n] of Object.entries(FP_TOP100)) { const a = (byPos[pos] || []).sort((x, y) => y - x); base[pos] = a.length ? a[Math.min(a.length, Math.round(n * scale)) - 1] : (M.repl[pos] || 0); }
   M.base = base;
+  // map dynasty rank onto the production scale: the Nth-ranked dynasty asset is worth what the Nth-best producer is
+  const hasDyn = Object.keys(DYN || {}).length > 50;
+  const prodOf = id => { const pos = ppos(id), curve = AGE_CURVE[pos]; if (!curve) return null; const age = page(id); return (rateOf(id).rate - (base[pos] || 0)) * (age ? curve(age + 1) : 1); };
+  const ladder = [...pool].map(prodOf).filter(v => v != null).sort((a, b) => b - a);
+  const dynVal = id => { if (!hasDyn) return null; const d = DYN[id]; return d ? ladder[Math.min(d[0], ladder.length) - 1] : ladder[ladder.length - 1]; };
   const vals = {}, info = {};
   for (const t of teams) {
     const ids = [...new Set([...(t.r.players || []), ...(t.r.reserve || [])])].filter(id => id && id !== '0');
@@ -1154,8 +1179,9 @@ function keeperModel() {
       const ppg = g.n ? g.sum / g.n : null;
       const age = page(id), curve = AGE_CURVE[pos];
       const ageF = curve && age ? curve(age + 1) : 1;
-      const v = curve ? (rate - repl) * ageF : -99; // kickers and defences are never worth a keeper slot
-      vals[id] = v; info[id] = {rid: t.rid, pos, ppg, gp: g.n, pr, age, ageF, v, repl};
+      const prod = curve ? (rate - repl) * ageF : null, dv = curve ? dynVal(id) : null;
+      const v = !curve ? -99 : dv == null ? prod : DYN_W * dv + (1 - DYN_W) * prod; // kickers and defences are never worth a keeper slot
+      vals[id] = v; info[id] = {rid: t.rid, pos, ppg, gp: g.n, pr, age, ageF, v, repl, prod, dv, drank: DYN?.[id]?.[0] ?? null};
     }
   }
   // chance of being kept
@@ -1164,7 +1190,7 @@ function keeperModel() {
     const N = 4000;
     for (let k = 0; k < N; k++) {
       let a = null, b = null, av = -1e9, bv = -1e9;
-      for (const id of ids) { const v = vals[id]; if (v < -50) continue; const x = v + (1.6 + .15 * Math.abs(v)) * randn();
+      for (const id of ids) { const v = vals[id]; if (v < -50) continue; const i = info[id], x = v + (1.6 + .15 * Math.abs(v) + (i.dv != null ? .35 * Math.abs(i.dv - i.prod) : 0)) * randn(); // more doubt when the two sources disagree
         if (x > av) { b = a; bv = av; a = id; av = x; } else if (x > bv) { b = id; bv = x; } }
       if (a) hit[a]++; if (b) hit[b]++;
     }
@@ -1177,7 +1203,9 @@ async function renderKeepers() {
   if (!Object.keys(P).length) { el.innerHTML = `<div class="card state"><h3>Player list didn't load</h3><p class="muted">Refresh the page to try again.</p></div>`; return; }
   if (!keepPicks) { el.innerHTML = `<div class="mlist"><div class="skel"></div><div class="skel"></div></div>`;
     keepPicks = league.draft_id ? await get(`/draft/${league.draft_id}/picks`).catch(() => []) : []; }
+  if (!DYN) { await loadDyn(); KM = null; }
   if (!KM) KM = keeperModel();
+  const dynOK = Object.keys(DYN).length > 50;
   const {info, end} = KM, keptNow = new Set(keepPicks.filter(isKeeper).map(d => d.player_id));
   const nextYr = +league.season + 1;
   const byTeam = teams.map(t => {
@@ -1192,6 +1220,7 @@ async function renderKeepers() {
     b.push([pteam(id) || 'FA', i.age ? 'age ' + i.age : null].filter(Boolean).join(' · '));
     b.push(i.gp ? `${f1(i.ppg)} pts/gm in ${i.gp}` : 'no games yet');
     if (i.pr != null) b.push(`proj ${f1(i.pr)}`);
+    if (dynOK) b.push(i.drank ? `dynasty #${i.drank}` : 'unranked in dynasty');
     if (keptNow.has(id)) b.push(`kept for ${league.season}`);
     if (P[id]?.[5]) b.push(esc(P[id][5]));
     return b.join(' · '); };
@@ -1199,14 +1228,14 @@ async function renderKeepers() {
   const teamCard = x => `<article class="card"><div class="hd">${av(x.t)}<div><div class="n">${tn(x.t.rid)}</div><div class="m">${esc(x.t.mgr)} · projected keepers: ${x.top2.map(id => esc(shortName(id))).join(' & ') || 'none'}</div></div></div>
     <table class="lu"><tbody>${x.ids.map((id, i) => `<tr class="${i < 2 ? 'keep' : ''}${i === 1 ? ' cutk' : ''}"><td>${posTag(id)}</td><td>${esc(pname(id))}<div class="pp">${sub(id)}</div></td><td>${info[id].v > -50 ? chance(info[id].chance) : '<span class="muted">–</span>'}</td></tr>`).join('')}</tbody></table></article>`;
   const view = kTeam === 'all' ? byTeam : byTeam.filter(x => String(x.t.rid) === kTeam);
-  el.innerHTML = `<div class="head"><div><h2>Rosters &amp; likely keepers</h2><div class="muted small">Each team keeps two players for ${nextYr}, using its last two picks (rounds 13 and 14). Same cost for everyone, so it comes down to who's worth the most next year. Through week ${end}${projOK && !seasonOver ? ', plus projections for the rest of the season' : ''}.</div></div></div>
+  el.innerHTML = `<div class="head"><div><h2>Rosters &amp; likely keepers</h2><div class="muted small">Each team keeps two players for ${nextYr}, using its last two picks (rounds 13 and 14). Same cost for everyone, so it comes down to who's worth the most going forward. ${dynOK ? `Blends dynasty trade values (${Math.round(DYN_W * 100)}%) with this season's production (${Math.round((1 - DYN_W) * 100)}%), through week ${end}.` : `Dynasty values didn't load, so this uses this season's production only, through week ${end}.`}</div></div></div>
   <div class="grid2" style="margin-bottom:26px">
     <div class="card scroll"><table class="t"><thead><tr><th>#</th><th>Best keeper pairs</th><th>Keeper value</th></tr></thead><tbody>${rankT.map((x, i) => `<tr><td>${i + 1}</td><td class="tn"><div style="display:flex;gap:10px;align-items:center">${av(x.t)}<div><div class="n">${tn(x.t.rid)}</div><div class="m">${x.top2.map(id => esc(pname(id))).join(' & ')}</div></div></div></td><td><div class="meter"><i><b style="width:${rankT[0].score ? x.score / rankT[0].score * 100 : 0}%"></b></i>${f1(x.score)}</div></td></tr>`).join('')}</tbody></table></div>
     <div class="card side"><h3>Top 20 keeper values in the league</h3><ol class="small" style="margin:0;padding-left:22px;display:grid;gap:4px">${all.map(id => `<li><b>${esc(pname(id))}</b> <span class="muted">${esc(info[id].pos)} · ${tn(info[id].rid)} · ${f1(info[id].v)} · ${pct(info[id].chance)} kept</span></li>`).join('')}</ol></div>
   </div>
   <div class="filters" style="margin-bottom:14px"><button type="button" class="fbtn" data-kt="all" aria-pressed="${kTeam === 'all'}">All teams</button>${byTeam.map(x => `<button type="button" class="fbtn" data-kt="${x.t.rid}" aria-pressed="${kTeam === String(x.t.rid)}">${tn(x.t.rid)}</button>`).join('')}</div>
   <div class="kp">${view.map(teamCard).join('')}</div>
-  <details class="note" style="margin-top:16px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">How keeper chances are worked out</summary><p>Keeper value is points per game above the last player at his position who'd go in the first 10 rounds of a draft, the way most draft rankings value players. How many go at each position follows the FantasyPros PPR consensus top 100: 44 WR, 33 RB, 13 QB, 10 TE. That puts the bar this season at ${Object.entries(KM.M.base).map(([p, v]) => `${esc(p)} ${f1(v)}`).join(', ')} points per game. It blends what he's scored this season, pulled toward replacement level when he's only played a few games, with Sleeper's projections for the rest of the season, then adjusts for his age next year: running backs fade from 27, receivers from 29, tight ends from 31, quarterbacks from 34. Kickers and defences are never counted. The chance is how often he finishes in his team's top two after adding the kind of guesswork real managers bring (gut feel, injuries, offseason news), over 4,000 runs. These are estimates, not Sleeper data: they don't know about injuries that end a season, contracts, or rookies coming in, and they'll shift as the season plays out.</p></details>`;
+  <details class="note" style="margin-top:16px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">How keeper chances are worked out</summary><p>Keeper value blends two things. ${dynOK ? `${Math.round(DYN_W * 100)}% comes from dynasty values from FantasyCalc, built from real dynasty trades and set to a ${league.settings?.num_teams || 10}-team, 1-QB PPR league like this one. They account for age, role and rookies, and update daily. A player's dynasty rank is turned into points per game by giving him what the player at that rank of this season's producers is worth, so the two halves sit on the same scale. The other ${Math.round((1 - DYN_W) * 100)}% is` : 'Dynasty values didn\'t load this time, so all of it is'} this season's production: points per game above the last player at his position who'd go in the first 10 rounds of a draft. How many go at each position follows the FantasyPros PPR consensus top 100 (44 WR, 33 RB, 13 QB, 10 TE), which puts the bar this season at ${Object.entries(KM.M.base).map(([p, v]) => `${esc(p)} ${f1(v)}`).join(', ')} points per game. It blends what he's scored, pulled toward the bar when he's only played a few games, with Sleeper's projections for the rest of the season, then adjusts for his age next year: running backs fade from 27, receivers from 29, tight ends from 31, quarterbacks from 34. Kickers and defences are never counted. The chance is how often he finishes in his team's top two over 4,000 runs, after adding the guesswork real managers bring, and more of it when dynasty value and this season's production disagree. These are estimates and will shift as the season plays out.</p></details>`;
 }
 
 /* ---------- routing & events ---------- */
@@ -1232,6 +1261,7 @@ document.addEventListener('click', e => {
   if (e.target.closest('#tgmore')) { tgAll = !tgAll; const b = $('#tgmore'); b.textContent = tgAll ? 'Show fewer trades' : `Show all ${document.querySelectorAll('#tgfeed article').length} trades`; applyTg(); return; }
   const dgs = e.target.closest('[data-dgs]'); if (dgs) { dgSeason = dgs.dataset.dgs; renderDrafts(); return; }
   const kt = e.target.closest('[data-kt]'); if (kt) { kTeam = kt.dataset.kt; renderKeepers(); return; }
+  const tgt = e.target.closest('[data-tgt]'); if (tgt) { tgTeam = tgt.dataset.tgt; tgAll = false; renderMoves(); return; }
   const tgs = e.target.closest('[data-tgs]'); if (tgs) { tgSeason = tgs.dataset.tgs; tgAll = false; renderMoves(); }
 });
 async function loadWeek(w) { if (!W[w]) W[w] = await get(`/league/${LEAGUE_ID}/matchups/${w}`).catch(() => []); }
