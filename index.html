@@ -780,7 +780,8 @@ let TR = [], RV = {}, memo = new Map();
 const pickKey = (d, x) => `k:${d.season}:${d.round}:${x.own[d.roster_id] || d.roster_id}`;
 const tsOf = t => t.status_updated || t.created || 0;
 /* forward value: projected points above replacement for the rest of this season (playoff weeks weighted by playoff odds),
-   plus half a season for a likely keeper (top two on his roster). Shrinks every week as real results replace it. */
+   plus half a season of keeper value times his chance of being kept (same model as the Rosters & keepers tab).
+   Shrinks every week as real results replace it. */
 let FUT = {};
 const KEEP_W = .5;
 function buildForward() {
@@ -789,7 +790,7 @@ function buildForward() {
   for (const t of teams) {
     const rid = t.rid, cand = [];
     const po = seasonOver ? 0 : cur > regEnd ? (ord.indexOf(rid) < pt ? 1 : 0) : (sim?.out[rid]?.po ?? (ord.indexOf(rid) < pt ? 1 : 0));
-    for (const pid of benchable(t)) {
+    for (const pid of [...new Set([...benchable(t), ...(t.r.reserve || [])])]) {
       const repl = M.repl[ppos(pid)] || 0; let rest = 0, n = 0, sum = 0;
       if (!seasonOver) for (let w = Math.max(cur, 1); w <= regEnd; w++) { const p = pproj(w, pid); if (p == null) continue; sum += p; n++; rest += Math.max(0, p - repl); }
       let rate;
@@ -800,10 +801,13 @@ function buildForward() {
       FUT[pid] = {rid, rest: rest / M.ppw, rate, keep: 0};
       cand.push(pid);
     }
-    cand.sort((a, b) => FUT[b].rate - FUT[a].rate).slice(0, 2).forEach(pid => { FUT[pid].keep = Math.max(0, FUT[pid].rate) * regEnd * KEEP_W / M.ppw; });
+    for (const pid of cand) { const i = KM?.info[pid]; if (!i || i.v < -50) continue;
+      const aboveRepl = i.v + (KM.M.base[i.pos] || 0) - (KM.M.repl[i.pos] || 0); // keeper value is measured from the draft bar; trades count from replacement
+      FUT[pid].keep = i.chance * Math.max(0, aboveRepl) * regEnd * KEEP_W / M.ppw; FUT[pid].chance = i.chance; }
   }
 }
 function buildTrades() {
+  if (!KM) KM = keeperModel();
   TR = []; memo = new Map(); RV = roundValues(); buildForward();
   seasonsCache.forEach((x, si) => { for (const t of x.tx) if (t.type === 'trade') TR.push({x, si, t, ts: tsOf(t), w: t.leg || 1}); });
   TR.sort((a, b) => a.ts - b.ts || a.si - b.si || a.w - b.w);
@@ -832,11 +836,11 @@ function V(key, owner, st) { // st: {si, w, ts}
     const h = holdStarts(key.slice(2), owner, st.si, st.w, away ? away.si : null, away ? away.w : null);
     Object.assign(res, {own: h.war, wk: h.wk, raw: h.raw, kept: h.kept});
     const f = FUT[key.slice(2)];
-    if (!away && f && T[f.rid]?.owner === owner && (st.si === seasonsCache.length - 1 || h.kept >= seasonsCache.length - 1 - st.si)) { res.proj = f.rest; res.keep = f.keep; res.own += f.rest + f.keep; }
+    if (!away && f && T[f.rid]?.owner === owner && (st.si === seasonsCache.length - 1 || h.kept >= seasonsCache.length - 1 - st.si)) { res.proj = f.rest; res.keep = f.keep; res.chance = f.chance; res.own += f.rest + f.keep; }
   } else {
     const u = usedByKey(key);
     if (u && (!away || u.ts < away.ts)) {
-      if (u.drafter === owner) { const sub = V('p:' + u.pk.player_id, owner, {si: u.si, w: 1, ts: u.ts}); Object.assign(res, {own: sub.total, wk: sub.wk, raw: sub.raw, kept: sub.kept, proj: sub.proj, keep: sub.keep, became: u.pk.player_id, sub}); }
+      if (u.drafter === owner) { const sub = V('p:' + u.pk.player_id, owner, {si: u.si, w: 1, ts: u.ts}); Object.assign(res, {own: sub.total, wk: sub.wk, raw: sub.raw, kept: sub.kept, proj: sub.proj, keep: sub.keep, chance: sub.chance, became: u.pk.player_id, sub}); }
       res.total = res.own; return res;
     }
     if (!u && !away) { res.own = RV[key.split(':')[2]] ?? 0; res.est = true; }
@@ -889,7 +893,7 @@ function traderBoard(G, list) {
   return `<div class="grid2" style="margin-bottom:16px"><div class="card scroll"><table class="t"><thead><tr><th>#</th><th>Trader</th><th>Trades</th><th>Won-lost-even</th><th>Net WAR</th></tr></thead><tbody>${ids.map((o, i) => `<tr><td>${i + 1}</td><td class="tn">${b[o].name}</td><td>${b[o].n}</td><td>${b[o].w}-${b[o].l}-${b[o].e}</td><td class="${b[o].net > .05 ? 'up' : b[o].net < -.05 ? 'dn' : ''}">${b[o].net >= 0 ? '+' : ''}${b[o].net.toFixed(2)}</td></tr>`).join('')}</tbody></table></div>
   <aside class="card side"><h3>Trade desk</h3><ul class="facts"><li>Shark of the league: <b>${best.name}</b>, up ${best.net.toFixed(2)} wins across ${best.n} trades.</li><li>Easiest mark: <b>${worst.name}</b>, down ${Math.abs(worst.net).toFixed(2)} wins across ${worst.n} trades.</li>${heist?.win ? `<li>Biggest heist: ${esc(heist.season)} week ${esc(heist.t.leg)}, <b>${heist.winName}</b> came out ${heist.gap.toFixed(2)} wins ahead.</li>` : ''}</ul></aside></div>`;
 }
-const projTxt = o => (o.proj > .005 ? `, ${(o.proj).toFixed(2)} projected rest of season` : '') + (o.keep > .005 ? `, ${(o.keep).toFixed(2)} as a likely keeper` : '');
+const projTxt = o => (o.proj > .005 ? `, ${(o.proj).toFixed(2)} projected rest of season` : '') + (o.keep > .005 ? `, ${(o.keep).toFixed(2)} as a keeper${o.chance != null ? ` (${pct(o.chance)} chance)` : ''}` : '');
 function itemRow(l, g) {
   const v = l.v, fw = x => (x >= 0 ? '+' : '') + x.toFixed(2);
   const startTxt = (o) => (o.wk ? `${o.wk} start${o.wk > 1 ? 's' : ''}, ${f1(o.raw)} pts${o.kept ? `, kept ${o.kept} season${o.kept > 1 ? 's' : ''}` : ''}` : 'No starts yet') + projTxt(o);
@@ -959,7 +963,7 @@ async function renderMoves() {
   }).join('') || '<div class="card state">Nothing here yet.</div>';
   let G = null, gErr = false;
   if (!seasonsCache) el.insertAdjacentHTML('beforeend', '<p class="note" role="status">Grading trades from every season…</p>');
-  try { await loadSeasons(); G = gradeTrades(); } catch (e) { console.error(e); gErr = true; }
+  try { await loadSeasons(); if (!DYN) { await loadDyn(); KM = null; } G = gradeTrades(); } catch (e) { console.error(e); gErr = true; }
   const glS = G ? G.list.filter(g => tgSeason === 'all' || g.season === tgSeason) : [];
   const gl = glS.filter(g => tgTeam === 'all' || g.sides.some(s => s.owner === tgTeam)).map(g => tgTeam === 'all' ? g : {...g, sides: g.sides.slice().sort((a, b) => (b.owner === tgTeam) - (a.owner === tgTeam))});
   const tgTeamName = tgTeam === 'all' ? '' : (teams.find(t => t.owner === tgTeam) ? tn(teams.find(t => t.owner === tgTeam).rid) : 'that team');
@@ -974,7 +978,7 @@ async function renderMoves() {
   ${traderBoard(G, glS)}
   ${tgTeam !== 'all' ? `<p class="note" style="margin:0 0 8px">${gl.length ? `${gl.length} trade${gl.length > 1 ? 's' : ''} involving <b>${tgTeamName}</b>${tgSeason === 'all' ? '' : ' in ' + esc(tgSeason)}, their side shown first.` : `${tgTeamName} hasn't made a trade${tgSeason === 'all' ? ' yet' : ' in ' + esc(tgSeason)}.`}</p>` : ''}
   <p class="note" id="tgcount" role="status" style="margin:0 0 8px"></p><div class="feed" id="tgfeed">${tradeCards(G, gl)}</div>${gl.length > 8 ? `<button type="button" class="fbtn" id="tgmore" style="margin-top:12px">${tgAll ? 'Show fewer trades' : `Show all ${gl.length} trades`}</button>` : ''}`}
-  ${G ? `<details class="note" style="margin-top:12px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">How WAR is worked out</summary><p>A player earns his points in his new team's starting lineup, minus what a replacement-level player at his position scored that week. If the team keeps him (two keepers each), his starts the next season count too. If they trade him on, he also earns his share of what came back, split by how much each piece they sent out went on to be worth. Replacement level is the best player at each position who wasn't good enough to start for anyone in the league that week, averaged over each season. This season: ${Object.entries(G.M.repl).filter(([p]) => p).map(([p, v]) => `${esc(p)} ${f1(v)}`).join(', ')} points. Those extra points become wins at ${f1(G.M.ppw)} points per win, based on how much weekly scores in this league vary, worked out separately for each season. A pick that's already been used counts as the player it became, graded the same way. A future pick is valued at what this league's past picks in that round produced: non-keeper picks only, since the top keepers never reach the draft, plus any seasons those players were later kept. Future picks are estimates.</p></details>` : ''}
+  ${G ? `<details class="note" style="margin-top:12px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">How WAR is worked out</summary><p>A player earns his points in his new team's starting lineup, minus what a replacement-level player at his position scored that week. If the team keeps him (two keepers each), his starts the next season count too. A player still on his roster also gets credit for next season now: half a season of his keeper value, times his chance of being kept from the Rosters & keepers tab. If they trade him on, he also earns his share of what came back, split by how much each piece they sent out went on to be worth. Replacement level is the best player at each position who wasn't good enough to start for anyone in the league that week, averaged over each season. This season: ${Object.entries(G.M.repl).filter(([p]) => p).map(([p, v]) => `${esc(p)} ${f1(v)}`).join(', ')} points. Those extra points become wins at ${f1(G.M.ppw)} points per win, based on how much weekly scores in this league vary, worked out separately for each season. A pick that's already been used counts as the player it became, graded the same way. A future pick is valued at what this league's past picks in that round produced: non-keeper picks only, since the top keepers never reach the draft, plus any seasons those players were later kept. Future picks are estimates.</p></details>` : ''}
   <h2 style="margin-top:32px">All moves</h2>
   <div class="grid2" style="margin-top:12px"><div><div class="filters" style="margin-bottom:12px">${fb('all', 'All')}${fb('trade', 'Trades')}${fb('waiver', 'Waivers')}${fb('free_agent', 'Free agents')}</div><div class="feed">${feed}</div></div>
   <aside class="card side"><h3>FAAB left</h3><table class="t"><thead><tr><th>Team</th><th></th><th>Left</th></tr></thead><tbody>${teams.map(t => t.rid).sort((a, b) => faab[b] - faab[a]).map(r => `<tr><td class="tn">${tn(r)}</td><td></td><td>$${faab[r]}</td></tr>`).join('')}</tbody></table><p class="note">Out of $${budget}.</p></aside></div>`;
@@ -1004,6 +1008,7 @@ async function ensureHistory() {
     [draftCache, draftInfo] = league.draft_id ? await Promise.all([get(`/draft/${league.draft_id}/picks`).catch(() => []), get(`/draft/${league.draft_id}`).catch(() => null)]) : [[], null];
   }
   await loadSeasons();
+  if (!DYN) { await loadDyn(); KM = null; }
   if (!TR.length && !memo.size) buildTrades();
 }
 function draftGrades() {
@@ -1041,7 +1046,7 @@ async function renderDrafts() {
   if (bust) A.push(['Biggest early bust', fw(bust.sur), `${esc(pname(bust.d.player_id))} to ${bust.name}, ${where(bust)}`]);
   if (ids.length) A.push(['Best drafter', fw(by[ids[0]].sur), by[ids[0]].name]);
   if (ids.length > 1) A.push(['Worst drafter', fw(by[ids[ids.length - 1]].sur), by[ids[ids.length - 1]].name]);
-  const detail = p => { const v = p.v, bits = []; bits.push(v.wk ? `${v.wk} start${v.wk > 1 ? 's' : ''}, ${f1(v.raw)} pts` : 'No starts yet'); if (v.kept) bits.push(`kept ${v.kept} season${v.kept > 1 ? 's' : ''}`); if (v.proj > .005) bits.push(`${v.proj.toFixed(2)} projected rest of season`); if (v.keep > .005) bits.push(`${v.keep.toFixed(2)} as a likely keeper`); if (v.via) bits.push(`traded in ${esc(v.via.x.season)} week ${esc(v.via.w)} for ${fw(v.flip)}`); return bits.join(', '); };
+  const detail = p => { const v = p.v, bits = []; bits.push(v.wk ? `${v.wk} start${v.wk > 1 ? 's' : ''}, ${f1(v.raw)} pts` : 'No starts yet'); if (v.kept) bits.push(`kept ${v.kept} season${v.kept > 1 ? 's' : ''}`); if (v.proj > .005) bits.push(`${v.proj.toFixed(2)} projected rest of season`); if (v.keep > .005) bits.push(`${v.keep.toFixed(2)} as a keeper${v.chance != null ? ` (${pct(v.chance)} chance)` : ''}`); if (v.via) bits.push(`traded in ${esc(v.via.x.season)} week ${esc(v.via.w)} for ${fw(v.flip)}`); return bits.join(', '); };
   const rows = (dgSeason === 'all' ? sorted : picks.slice().sort((a, b) => a.d.pick_no - b.d.pick_no)).map(p => `<tr data-q="${esc((pname(p.d.player_id) + ' ' + ownerRaw(p.owner, seasonsCache.find(x => x.season === p.season) || seasonsCache[0])).toLowerCase())}"><td>${dgSeason === 'all' ? esc(p.season) + ' · ' : ''}R${esc(p.d.round)} · #${esc(p.d.pick_no)}</td><td class="tn">${pn(p)}<div class="pp">${p.name} · ${detail(p)}</div></td><td>${fw(p.val)}</td><td class="${p.sur > .1 ? 'up' : p.sur < -.1 ? 'dn' : ''}">${fw(p.sur)}</td></tr>`).join('');
   const partial = view.some(d => d.partial);
   el.innerHTML = `<div class="head"><div><h2>Draft grades</h2><div class="muted small">Every pick graded in wins above replacement: starts for the team that drafted him, seasons kept, and his share of anything he was traded for. Each pick is compared with the average of its round in the same draft. Keepers aren't graded.</div></div></div>
