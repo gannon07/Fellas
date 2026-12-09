@@ -1150,26 +1150,20 @@ async function renderHistory() {
    Sleeper's rest-of-season projections, then adjusted for age next season. Keepers cost the last two rounds for everyone,
    so value alone decides. Chance of being kept: how often he lands in his team's top two when each value gets
    a realistic amount of manager guesswork added (4,000 runs). */
-let kTeam = 'all', keepPicks = null, KM = null, DYN = null, DYNPK = [];
+let kTeam = 'all', keepPicks = null, KM = null, DYN = null;
 /* dynasty values: FantasyCalc (values from real dynasty trades), set to this league's size, 1 QB, PPR. Cached a day. */
 const DYN_W = .6; // share of keeper value from dynasty values; the rest from this season's production
 async function loadDyn() {
   if (DYN) return DYN;
   const nt = league.settings?.num_teams || teams.length || 10, ppr = league.scoring_settings?.rec ?? 1;
   const nq = (league.roster_positions || []).filter(x => x === 'QB' || x === 'SUPER_FLEX').length || 1;
-  const url = `https://api.fantasycalc.com/values/current?isDynasty=true&numQbs=${nq}&numTeams=${nt}&ppr=${ppr}`, KEY = 'fellas_dyn_v2:' + url;
-  try { const c = JSON.parse(localStorage.getItem(KEY)); if (c && Date.now() - c.t < 864e5) { DYNPK = c.pk || []; return DYN = c.d; } } catch (e) {}
+  const url = `https://api.fantasycalc.com/values/current?isDynasty=true&numQbs=${nq}&numTeams=${nt}&ppr=${ppr}`, KEY = 'fellas_dyn_v1:' + url;
+  try { const c = JSON.parse(localStorage.getItem(KEY)); if (c && Date.now() - c.t < 864e5) return DYN = c.d; } catch (e) {}
   try {
     const r = await fetch(url); if (!r.ok) throw new Error(r.status);
     const d = {}; let rank = 0;
-    const all = await r.json(), sk = all.filter(e => e?.player?.sleeperId && ['QB', 'RB', 'WR', 'TE'].includes(e.player.position)).sort((a, b) => b.value - a.value);
-    for (const e of sk) d[e.player.sleeperId] = [++rank, e.value];
-    // rookie-pick prices ("2027 1st (Early)", "2027 2nd"...): where each would rank among real players
-    const pk = [];
-    for (const e of all) { const m = e?.player?.position === 'PICK' && /^(\d{4}) (\d+)(?:st|nd|rd|th)(?: \((Early|Mid|Late)\))?$/.exec(e.player.name || '');
-      if (m) pk.push({yr: +m[1], rd: +m[2], tier: m[3] || '', rank: 1 + sk.filter(x => x.value > e.value).length}); }
-    DYNPK = pk;
-    try { localStorage.setItem(KEY, JSON.stringify({t: Date.now(), d, pk})); } catch (e) {}
+    for (const e of (await r.json()).filter(e => e?.player?.sleeperId && ['QB', 'RB', 'WR', 'TE'].includes(e.player.position)).sort((a, b) => b.value - a.value)) d[e.player.sleeperId] = [++rank, e.value];
+    try { localStorage.setItem(KEY, JSON.stringify({t: Date.now(), d})); } catch (e) {}
     return DYN = d;
   } catch (e) { console.warn('dynasty values', e); return DYN = {}; }
 }
@@ -1278,7 +1272,7 @@ async function renderKeepers() {
    Each team's starting point for next season = its two likeliest keepers + every pick it owns in next year's draft
    (worth what the Nth best player left after keepers is worth, trimmed for misses) + a smaller credit for the
    following year's picks, which can be traded for help. Then 10,000 simulated seasons with random schedules. */
-const NX = {hit: .8, futW: .25, teamSd: 9, N: 10000, rook: .75};
+const NX = {hit: .8, futW: .25, teamSd: 9, N: 10000};
 let NXR = null;
 async function nextModel() {
   if (!draftInfo && league.draft_id) draftInfo = await get(`/draft/${league.draft_id}`).catch(() => null);
@@ -1290,23 +1284,16 @@ async function nextModel() {
   const rounds = draftInfo?.settings?.rounds || league.settings?.draft_rounds || 14;
   const live = Math.max(1, rounds - 2); // the last two rounds are spent on keepers
   const snake = (draftInfo?.type || 'snake') !== 'linear';
-  // keepers: each team's two most valuable keepers
+  // Dynasty value isn't keeper value: a keeper only has to help next season. So everything here runs on next-season
+  // production only: this season's rate blended with projections, measured above a starter-level bar, adjusted for age next year.
+  const nv = id => info[id]?.prod ?? prodOf(id);
   const keep = {};
-  for (const r of ids) keep[r] = Object.keys(info).filter(id => info[id].rid === r && info[id].v > -50).sort((a, b) => info[b].v - info[a].v).slice(0, 2);
+  for (const r of ids) keep[r] = Object.keys(info).filter(id => info[id].rid === r && info[id].prod != null).sort((a, b) => nv(b) - nv(a)).slice(0, 2);
   const kept = new Set(Object.values(keep).flat());
   // draft board: everyone not kept, best first
-  const board = [...pool].filter(id => !kept.has(id)).map(id => info[id]?.v > -50 ? info[id].v : prodOf(id)).filter(v => v != null);
-  // incoming rookie class: FantasyCalc prices next year's rookie picks. Each round holds one rookie per team; a rookie
-  // gets what a player at that pick's dynasty rank is worth, trimmed because rookies rarely pay off fully in year one.
-  const ladder = [...pool].map(prodOf).filter(v => v != null).sort((a, b) => b - a), rk = [];
-  const pks = DYNPK.filter(p => p.yr === y1), rdsR = [...new Set(pks.map(p => p.rd))].sort((a, b) => a - b);
-  if (ladder.length) for (const rd of rdsR) {
-    const tiers = Object.fromEntries(pks.filter(p => p.rd === rd).map(p => [p.tier, p.rank]));
-    for (let i = 0; i < nt; i++) {
-      const t = i < nt / 3 ? 'Early' : i < 2 * nt / 3 ? 'Mid' : 'Late', r = tiers[t] ?? tiers[''];
-      if (r != null) rk.push(ladder[Math.min(r, ladder.length) - 1] * NX.rook);
-    }
-  }
+  const board = [...pool].filter(id => !kept.has(id)).map(nv).filter(v => v != null);
+  // incoming rookie class: assume it does what this year's rookies did in year one, in this league's scoring
+  const rk = [...pool].filter(id => P[id]?.[4] === 0).map(nv).filter(v => v != null).sort((a, b) => b - a).slice(0, nt * live);
   board.push(...rk); board.sort((a, b) => b - a);
   const pickVal = k => Math.max(0, board[k - 1] ?? 0) * NX.hit;
   const overall = (r, s) => (r - 1) * nt + (snake && r % 2 === 0 ? nt + 1 - s : s);
@@ -1322,7 +1309,7 @@ async function nextModel() {
   };
   const avgRound = rd => { let a = 0; for (let s = 1; s <= nt; s++) a += pickVal(overall(rd, s)); return a / nt; };
   const out = {};
-  for (const r of ids) out[r] = {keep: keep[r], kv: keep[r].reduce((a, id) => a + Math.max(0, info[id].v), 0), dv: 0, fv: 0, n1: 0, n2: 0, gain: [], lost: []};
+  for (const r of ids) out[r] = {keep: keep[r], kv: keep[r].reduce((a, id) => a + Math.max(0, nv(id)), 0), dv: 0, fv: 0, n1: 0, n2: 0, gain: [], lost: []};
   for (let rd = 1; rd <= live; rd++) for (const r of ids) {
     const o1 = ownerOf(y1, rd, r), o2 = ownerOf(y2, rd, r);
     const v1 = (slotP[r] || [[Math.ceil(nt / 2), 1]]).reduce((a, [s, p]) => a + p * pickVal(overall(rd, s)), 0);
@@ -1364,7 +1351,7 @@ async function nextModel() {
     out[field[0]].ch++;
   }
   for (const r of ids) { const o = out[r]; o.po /= NX.N; o.ch /= NX.N; o.top /= NX.N; o.fin /= NX.N; }
-  return {out, y1, y2, live, rounds, lt, pt, wsd, rookies: rk.length, rookTop: rk.length ? Math.max(...rk) : 0};
+  return {out, y1, y2, live, rounds, lt, pt, wsd, rookies: rk.length};
 }
 async function renderNext() {
   const el = $('#s-next');
@@ -1387,7 +1374,7 @@ async function renderNext() {
   ${doneThrough < regEnd ? `<p class="lwarn">The ${esc(league.season)} season isn't over, so keepers and draft order can still change.</p>` : ''}
   <div class="card scroll"><table class="t"><thead><tr><th>#</th><th>Team</th><th>Keepers</th><th>${y1} picks</th><th class="hm">${y2} picks</th><th>Team strength</th><th>Playoffs</th><th>Title</th><th class="hm">Avg finish</th></tr></thead><tbody>${rows}</tbody></table></div>
   <p class="note">All values are points per week above a replacement starter. Playoffs = making the top ${pt}. Odds come from ${fInt(NX.N)} simulated ${y1} seasons.</p>
-  <details class="note" style="margin-top:14px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">How these odds are worked out</summary><p><b>Keepers:</b> each team's two most valuable keepers from the Rosters &amp; keepers tab (dynasty trade values blended with this season's production, adjusted for age). <b>${y1} picks:</b> the draft has ${live} real rounds, since rounds ${live + 1} and ${rounds} go to keepers. A pick is worth what the player at that spot would be worth if everyone took the best player left after keepers, trimmed ${Math.round((1 - NX.hit) * 100)}% for misses. Picks follow every trade on Sleeper. The bottom ${lt.length} teams' first-round slots use the lottery odds from the Draft lottery tab, and the other teams pick in reverse order of the ${esc(league.season)} standings, ${(draftInfo?.type || 'snake') !== 'linear' ? 'snaking each round' : 'same order every round'}. <b>${y2} picks:</b> the slot isn't known, so each is worth an average pick in its round, counted at ${Math.round(NX.futW * 100)}%, because it only helps in ${y1} if it's traded for a player. <b>Simulation:</b> each run gives every team a random schedule. Each team's true level is its strength plus a random swing for things no one can see yet (in-season trades, waivers, injuries, breakouts), and each week adds the normal week-to-week swing seen in this league. Then the playoffs are played out. ${rookies ? `<b>Rookies:</b> the ${y1} rookie class is on the board too, ${rookies} of them, one per team for each round FantasyCalc prices. Each gets what a player at the dynasty rank of his rookie-pick price (early, mid or late in the round) is worth, trimmed ${Math.round((1 - NX.rook) * 100)}% because rookies rarely play to that price in year one.` : `<b>Rookies:</b> FantasyCalc's rookie-pick prices didn't load this time, so the ${y1} rookie class isn't on the board and early picks are a little undervalued.`} Treat these as a conversation starter, not a forecast.</p></details>`;
+  <details class="note" style="margin-top:14px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">How these odds are worked out</summary><p><b>Keepers:</b> each team's two best players for next season. Dynasty values aren't used anywhere on this page, because a keeper only has to help in ${y1}, not over a career. A player's value is his points per week above a starter-level bar at his position, blending this season's scoring with Sleeper's projections, then adjusted for his age next year. <b>${y1} picks:</b> the draft has ${live} real rounds, since rounds ${live + 1} and ${rounds} go to keepers. A pick is worth what the player at that spot would be worth if everyone took the best player left after keepers, trimmed ${Math.round((1 - NX.hit) * 100)}% for misses. Picks follow every trade on Sleeper. The bottom ${lt.length} teams' first-round slots use the lottery odds from the Draft lottery tab, and the other teams pick in reverse order of the ${esc(league.season)} standings, ${(draftInfo?.type || 'snake') !== 'linear' ? 'snaking each round' : 'same order every round'}. <b>${y2} picks:</b> the slot isn't known, so each is worth an average pick in its round, counted at ${Math.round(NX.futW * 100)}%, because it only helps in ${y1} if it's traded for a player. <b>Simulation:</b> each run gives every team a random schedule. Each team's true level is its strength plus a random swing for things no one can see yet (in-season trades, waivers, injuries, breakouts), and each week adds the normal week-to-week swing seen in this league. Then the playoffs are played out. ${rookies ? `<b>Rookies:</b> the ${y1} rookie class is on the board too. Rookies are hard to project before the NFL draft, so the model assumes this class does what this year's rookies did in their first season in this league's scoring: the best rookie on the board is worth what the best ${league.season} rookie has been worth, and so on down.` : `<b>Rookies:</b> this season's rookies couldn't be found in the player list, so the ${y1} rookie class isn't on the board and early picks are a little undervalued.`} Treat these as a conversation starter, not a forecast.</p></details>`;
 }
 
 /* ---------- draft lottery ---------- */
