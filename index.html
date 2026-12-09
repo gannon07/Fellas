@@ -181,6 +181,7 @@ table.t{width:100%;border-collapse:collapse;font-size:15px}
 .lbig.pop{animation:lbig 3.4s var(--ease) forwards}
 @keyframes lbig{0%{opacity:0;transform:translate(-50%,-50%) scale(.7)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}20%,85%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(.98)}}
 @keyframes lpop{from{transform:scale(.92);opacity:0}}
+.lown{font-size:13px;font-weight:600;color:#a63d14}
 .lalive{display:grid;gap:6px}.lalive span{display:flex;align-items:center;gap:8px;font-size:14px}.lalive span b{margin-left:auto;font-variant-numeric:tabular-nums}.lalive span.out{opacity:.45;text-decoration:line-through}.lalive i{width:12px;height:12px;border-radius:50%;flex:none}
 .lres{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .lres li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;min-height:56px}
@@ -1274,6 +1275,7 @@ const LOTTERY = {
   balls: [4, 3, 2, 1],       // balls per team, WORST team first. PLACEHOLDERS until you set them
   ballsSet: false,           // flip to true once the numbers above are the real ones
   teams: [],                 // optional: lock the teams by Sleeper roster ID, worst first, e.g. [7, 2, 10, 4]. Empty = bottom of the standings
+  pickOwners: {},            // optional: fix who owns a pick if Sleeper is wrong, e.g. {7: 3} = roster 7's pick belongs to roster 3
   drawAt: '',                // when the live show starts, e.g. '2027-01-15T20:00:00-04:00' (Atlantic time). Use :00 or :30 seconds
 };
 const LOT_COL = ['#ec5a24', '#2f6fb5', '#2e9b62', '#d9a21b', '#8a5cc2', '#3a9aa0'];
@@ -1355,6 +1357,8 @@ function lotScript(dr) {
   say(`Good evening, everybody, and welcome to the ${LOTTERY.draftYear} Fellas draft lottery. I'm ${HOST}. ${numW(n)[0].toUpperCase() + numW(n).slice(1)} teams, ${B} balls, and one first overall pick.`);
   say(`Here's how it works. We pull the balls out one at a time. When a team's last ball comes out, they're done, and they take the worst pick still on the board. The last team with a ball in that machine picks first.`);
   say(`The favourite tonight is ${nm(fav)}. A ${rec(fav)} season gets you ${numW(L.balls[fav])} balls, and a ${pct(P[fav][0])} chance at number one. Worst record, best odds. That's the deal.`);
+  const traded = L.ids.map((r, i) => lotOwnerName(r) ? i : -1).filter(i => i >= 0);
+  if (traded.length) say(`One thing to keep in mind: ${traded.map(i => `${poss(nm(i))} pick belongs to ${lotOwnerName(L.ids[i])}`).join(', and ')}. So ${traded.length > 1 ? 'those owners are' : lotOwnerName(L.ids[traded[0]]) + ' is'} sweating this one out too.`);
   if (dog !== fav) say(`At the other end, ${nm(dog)} with ${numW(L.balls[dog])} ball${L.balls[dog] === 1 ? '' : 's'}. ${pct(P[dog][0])}. They need some chaos.`);
   const mixStart = t;
   say(`Alright. Let's fire up the machine.`, 900);
@@ -1382,6 +1386,7 @@ function lotScript(dr) {
     } else if (x.left === 1) react = `That's ${nm(x.i)}. They're down to their last ball.`;
     else if (x.i === fav && x.left <= L.balls[fav] / 2) react = `Another one for ${nm(x.i)}. The favourite is down to ${numW(x.left)}. Starting to get uncomfortable.`;
     else react = [`That's a ${nm(x.i)} ball. They're down to ${numW(x.left)}.`, `${nm(x.i)} loses one. ${numW(x.left)[0].toUpperCase() + numW(x.left).slice(1)} left, still very much alive.`, `${nm(x.i)}. ${numW(x.left)[0].toUpperCase() + numW(x.left).slice(1)} to go for them.`][(x.num + k) % 3];
+    if (x.elim && lotOwnerName(L.ids[x.i])) react += ` That one's ${poss(lotOwnerName(L.ids[x.i]))} pick, via the trade.`;
     lines.push({t: reveal, text: react});
     pulls.push({...x, k, t: launch});
     if (x.elim) pickAt[x.elim - 1] = reveal;
@@ -1389,7 +1394,8 @@ function lotScript(dr) {
   });
   const w = dr.picks[0], winT = t;
   pickAt[0] = winT;
-  say(`And that's it! ${nm(w)} is the last team standing. ${nm(w)} will pick first in the ${LOTTERY.draftYear} draft!`, 900);
+  const wo = lotOwnerName(L.ids[w]);
+  say(wo ? `And that's it! ${nm(w)} is the last team standing, but that pick belongs to ${wo}! ${wo} will pick first in the ${LOTTERY.draftYear} draft, thanks to that trade!` : `And that's it! ${nm(w)} is the last team standing. ${nm(w)} will pick first in the ${LOTTERY.draftYear} draft!`, 900);
   const p = P[w][0];
   say(w === fav ? `The favourite holds. They came in at ${pct(p)}, and after a ${rec(w)} season, they get the top pick. That's how it's supposed to work.` : p < .2 ? `Nobody saw that coming. ${nm(w)} had a ${pct(p)} shot and walked out with the whole thing. That's why you hold a lottery.` : `${pct(p)} coming in, and they cash it. ${nm(fav)} fans won't love it, but that's the machine.`);
   say(`That'll do it for the ${LOTTERY.draftYear} lottery. For ${HOST}, good luck in the draft, boys.`, 2500);
@@ -1410,16 +1416,29 @@ function lotLogos() {
 }
 
 /* ---------- page ---------- */
-function renderLottery() {
+/* who owns each lottery team's first-round pick (Sleeper traded picks, plus any manual fixes) */
+let lotOwnP = null;
+function lotLoadOwners() {
+  return lotOwnP || (lotOwnP = get(`/league/${LEAGUE_ID}/traded_picks`).catch(() => []).then(tp => {
+    const o = {};
+    for (const p of tp || []) if (String(p.season) === String(LOTTERY.draftYear) && +p.round === 1 && p.owner_id !== p.roster_id) o[p.roster_id] = p.owner_id;
+    for (const [k, v] of Object.entries(LOTTERY.pickOwners || {})) o[k] = v;
+    return o;
+  }));
+}
+const lotOwnerName = r => { const o = L?.own?.[r] ?? lotOwn?.[r]; return o != null && +o !== +r ? (T[o]?.name || 'Team ' + o) : null; };
+let lotOwn = null;
+async function renderLottery() {
   const el = $('#s-lottery');
   if (L?.el === el && L.ready) { lotLoop(); return; }
+  if (!lotOwn) { el.innerHTML = '<div class="skel"></div>'; lotOwn = await lotLoadOwners(); if (L?.el === el && L.ready) return; }
   const ids = lotTeams(), balls = LOTTERY.balls, n = balls.length, B = balls.reduce((a, b) => a + b, 0);
   if (!ids) {
     el.innerHTML = `<h2>${LOTTERY.draftYear} draft lottery</h2><div class="card state"><h3>Lottery teams aren't set yet</h3><p class="muted">They come from the ${esc(LOTTERY.standingsSeason)} final standings. The commissioner needs to list them in the lottery settings.</p></div>`;
     return;
   }
   const P = lotOdds(balls), final = doneThrough >= regEnd;
-  const rows = ids.map((r, i) => `<tr><td><span class="lsw" style="background:${LOT_COL[i % LOT_COL.length]}"></span></td><td class="tn"><div style="display:flex;gap:10px;align-items:center">${av(T[r])}<div><div style="font-weight:600;line-height:1.2">${tn(r)}</div><div class="small muted">${recStr(r)} · ${fInt(S[r]?.pf || 0)} pts</div></div></div></td><td><b>${balls[i]}</b></td>${P[i].map(p => `<td>${p > 0 && p < .005 ? '<1%' : pct(p)}</td>`).join('')}</tr>`).join('');
+  const rows = ids.map((r, i) => `<tr><td><span class="lsw" style="background:${LOT_COL[i % LOT_COL.length]}"></span></td><td class="tn"><div style="display:flex;gap:10px;align-items:center">${av(T[r])}<div><div style="font-weight:600;line-height:1.2">${tn(r)}</div><div class="small muted">${recStr(r)} · ${fInt(S[r]?.pf || 0)} pts</div>${lotOwnerName(r) ? `<div class="lown">Pick owned by ${esc(lotOwnerName(r))}</div>` : ''}</div></div></td><td><b>${balls[i]}</b></td>${P[i].map(p => `<td>${p > 0 && p < .005 ? '<1%' : pct(p)}</td>`).join('')}</tr>`).join('');
   el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:14px">
     <div><h2>${LOTTERY.draftYear} draft lottery</h2><p class="muted" style="margin:0">The bottom ${n} teams from ${esc(LOTTERY.standingsSeason)} fight for the top ${n} picks. Balls come out one at a time. Run out and you take the worst pick left. Last team standing picks first.</p></div>
     <div class="filters" id="lbtns"><button type="button" class="fbtn" id="lsnd" aria-pressed="false">Turn on commentary</button><button type="button" class="fbtn" id="lprac">Practice draw</button></div></div>
@@ -1440,7 +1459,7 @@ function renderLottery() {
 }
 function lotInit(el, ids) {
   const balls = LOTTERY.balls;
-  L = {el, ids, balls, n: balls.length, B: balls.reduce((a, b) => a + b, 0), at: lotDrawAt(), ready: true, mode: 'idle', dr: null, shown: '', raf: 0, bs: [], cv: $('#lcv'), conf: [], fired: new Set(), sound: false, said: -1};
+  L = {el, ids, own: lotOwn || {}, balls, n: balls.length, B: balls.reduce((a, b) => a + b, 0), at: lotDrawAt(), ready: true, mode: 'idle', dr: null, shown: '', raf: 0, bs: [], cv: $('#lcv'), conf: [], fired: new Set(), sound: false, said: -1};
   L.logos = lotLogos();
   lotSetupBalls();
   $('#lprac').onclick = lotPractice;
@@ -1536,11 +1555,12 @@ function lotResults(t) {
     if (!rev[p]) return `<li class="lpend"><span class="lpk">#${p + 1}</span><span class="muted">?</span></li>`;
     if (!prev[p]) newest = p;
     const i = dr.picks[p], r = L.ids[i];
-    return `<li class="${!prev[p] && !first ? 'lnew' : ''}"><span class="lpk">#${p + 1}</span><span style="display:flex;gap:10px;align-items:center;min-width:0">${av(T[r])}<span style="min-width:0"><b>${tn(r)}</b><span class="small muted" style="display:block">${p === 0 ? 'Last team standing' : 'Out of balls'} · was ${pct(P[i][p])} to land here</span></span></span><span class="lsw" style="background:${LOT_COL[i % LOT_COL.length]}"></span></li>`;
+    return `<li class="${!prev[p] && !first ? 'lnew' : ''}"><span class="lpk">#${p + 1}</span><span style="display:flex;gap:10px;align-items:center;min-width:0">${av(T[L.own[r]] || T[r])}<span style="min-width:0">${lotOwnerName(r) ? `<b>${esc(lotOwnerName(r))}</b><span class="lown" style="display:block">via ${tn(r)}</span>` : `<b>${tn(r)}</b>`}<span class="small muted" style="display:block">${p === 0 ? 'Last team standing' : 'Out of balls'} · was ${pct(P[i][p])} to land here</span></span></span><span class="lsw" style="background:${LOT_COL[i % LOT_COL.length]}"></span></li>`;
   }).join('');
   if (newest >= 0 && !first) {
     const i = dr.picks[newest];
-    $('#lbig').innerHTML = `<small>${newest === 0 ? '#1 pick · last team standing' : '#' + (newest + 1) + ' pick · out of balls'}</small>${tn(L.ids[i])}`;
+    const ow = lotOwnerName(L.ids[i]);
+    $('#lbig').innerHTML = `<small>${newest === 0 ? '#1 pick · last team standing' : '#' + (newest + 1) + ' pick · out of balls'}</small>${ow ? esc(ow) + `<small style="margin:4px 0 0">via ${tn(L.ids[i])}</small>` : tn(L.ids[i])}`;
     $('#lbig').style.setProperty('--c', LOT_COL[i % LOT_COL.length]);
     $('#lbig').classList.remove('pop'); void $('#lbig').offsetWidth; $('#lbig').classList.add('pop');
     if (L.mode === 'live' && navigator.vibrate) navigator.vibrate(newest === 0 ? [80, 60, 140] : 60);
@@ -1595,7 +1615,7 @@ function lotFrame() {
     if ((L.mode === 'practice' || L.mode === 'replay') && t > sc.end + 8000) { lotRestore(); return; }
     let li = -1; sc.lines.forEach((l, i) => { if (t >= l.t) li = i; });
     if (li >= 0 && t < sc.end) { say = sc.lines[li].text; sayT = t - sc.lines[li].t; }
-    else if (t >= sc.end) { say = `${lotName(L.dr.picks[0])} picks first. That's the show.`; sayT = 1e9; }
+    else if (t >= sc.end) { say = `${lotOwnerName(L.ids[L.dr.picks[0]]) || lotName(L.dr.picks[0])} picks first. That's the show.`; sayT = 1e9; }
     if (li !== L.said) { L.said = li; if (li >= 0 && L.sound && sayT < 2500 && L.mode !== 'done') lotSpeak(sc.lines[li].text); }
     for (const ct of [sc.winT]) if (t >= ct && t < ct + 400 && !L.fired.has(ct)) { L.fired.add(ct); lotConfetti(); }
     lotResults(t); lotAlive(left, t >= 0);
