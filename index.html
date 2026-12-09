@@ -1436,11 +1436,13 @@ async function nextModel() {
   board.push(...rk); board.sort((a, b) => b - a);
   const pickVal = k => Math.max(0, board[k - 1] ?? 0) * NX.hit;
   const overall = (r, s) => (r - 1) * nt + (snake && r % 2 === 0 ? nt + 1 - s : s);
-  // next year's order: lottery for the bottom teams, the rest in reverse order of the standings
+  // next year's order. Round 1: lottery for the bottom teams, the rest in reverse order of the standings.
+  // Rounds 2 on: strictly reverse standings, snaked (last place picks last in round 2, e.g. pick 20 of 10 teams).
   const ord = order(S), lt = lotTeams() || ord.slice(-LOTTERY.balls.length).reverse(), LP = lotOdds(LOTTERY.balls.slice(0, lt.length));
   const slotP = {};
   lt.forEach((r, i) => slotP[r] = LP[i].map((p, k) => [k + 1, p]).filter(x => x[1] > 0));
   ord.filter(r => !lt.includes(r)).reverse().forEach((r, i) => slotP[r] = [[lt.length + i + 1, 1]]);
+  const stSlot = Object.fromEntries(ord.slice().reverse().map((r, i) => [r, i + 1]));
   // who owns what
   const ownerOf = (yr, rd, r) => {
     if (yr === +LOTTERY.draftYear && rd === 1 && LOTTERY.pickOwners?.[r] != null) return +LOTTERY.pickOwners[r];
@@ -1451,7 +1453,7 @@ async function nextModel() {
   for (const r of ids) out[r] = {keep: keep[r], kv: keep[r].reduce((a, id) => a + Math.max(0, nv(id)), 0), dv: 0, fv: 0, n1: 0, n2: 0, gain: [], lost: []};
   for (let rd = 1; rd <= live; rd++) for (const r of ids) {
     const o1 = ownerOf(y1, rd, r), o2 = ownerOf(y2, rd, r);
-    const v1 = (slotP[r] || [[Math.ceil(nt / 2), 1]]).reduce((a, [s, p]) => a + p * pickVal(overall(rd, s)), 0);
+    const v1 = rd === 1 ? (slotP[r] || [[Math.ceil(nt / 2), 1]]).reduce((a, [s, p]) => a + p * pickVal(overall(rd, s)), 0) : pickVal(overall(rd, stSlot[r] ?? Math.ceil(nt / 2)));
     if (out[o1]) { out[o1].dv += v1; out[o1].n1++; }
     if (out[o2]) { out[o2].fv += avgRound(rd) * NX.futW; out[o2].n2++; }
     if (o1 !== +r) { out[r]?.lost.push([y1, rd, o1]); out[o1]?.gain.push([y1, rd, r]); }
@@ -1529,7 +1531,7 @@ async function renderNext() {
   <div class="card scroll"><table class="t"><thead><tr><th>Team</th><th>Keepers</th><th>${y1} picks</th><th class="hm">${y2} picks</th></tr></thead><tbody>${behind}</tbody></table></div>
   <details class="note" style="margin-top:14px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">How it works</summary>
   <p><b>Keepers.</b> Each team's two best keepers, same as the Rosters &amp; keepers tab.</p>
-  <p><b>${y1} picks.</b> Rounds 1 to ${live} (${live + 1} and ${rounds} are keeper rounds). Better slots are worth more. The bottom ${lt.length} use the lottery odds, everyone else picks in reverse order of the standings. Traded picks follow whoever owns them now. ${rookies ? `Next year's rookies are on the board, valued on what this year's rookies scored in their first season, not on dynasty rookie-pick prices.` : ''}</p>
+  <p><b>${y1} picks.</b> Rounds 1 to ${live} (${live + 1} and ${rounds} are keeper rounds). Better slots are worth more. The lottery only sets round 1: the bottom ${lt.length} use the lottery odds there and everyone else picks in reverse order of the standings. From round 2 on, the order is strictly reverse standings in a snake, so last place picks last in round 2 (pick ${all.length * 2}) and first in round 3 (pick ${all.length * 2 + 1}) wherever its lottery ball lands. Traded picks follow whoever owns them now. ${rookies ? `Next year's rookies are on the board, valued on what this year's rookies scored in their first season, not on dynasty rookie-pick prices.` : ''}</p>
   <p><b>${y2} picks.</b> Count for a little, since they can be traded for help.</p>
   <p><b>The odds.</b> We play out ${fInt(NX.N)} versions of next season with random schedules, injuries and luck, top ${pt} make the playoffs, then play the bracket. Take them as bragging rights, not a forecast.</p></details>`;
 }
