@@ -181,6 +181,7 @@ table.t{width:100%;border-collapse:collapse;font-size:15px}
 .lbig.pop{animation:lbig 3.4s var(--ease) forwards}
 @keyframes lbig{0%{opacity:0;transform:translate(-50%,-50%) scale(.7)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}20%,85%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(.98)}}
 @keyframes lpop{from{transform:scale(.92);opacity:0}}
+.lalive{display:grid;gap:6px}.lalive span{display:flex;align-items:center;gap:8px;font-size:14px}.lalive span b{margin-left:auto;font-variant-numeric:tabular-nums}.lalive span.out{opacity:.45;text-decoration:line-through}.lalive i{width:12px;height:12px;border-radius:50%;flex:none}
 .lres{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .lres li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;min-height:56px}
 .lres li.lpend{color:var(--muted)}
@@ -1278,9 +1279,8 @@ const LOTTERY = {
 const LOT_COL = ['#ec5a24', '#2f6fb5', '#2e9b62', '#d9a21b', '#8a5cc2', '#3a9aa0'];
 const DRAND = ['https://api.drand.sh', 'https://api2.drand.sh', 'https://api3.drand.sh', 'https://drand.cloudflare.com'];
 const HOST = 'Gus Gridiron';
-/* show timing, ms from the start of the show */
-const L_INTRO = 17000, L_MIXEND = 27000, L_STEP = 22000;
-const P_LAUNCH = 4500, P_CUP = 7500, P_GRAB = 8500, P_UP = 10000, P_REVEAL = 11000, P_PLACE = 14500, P_SLOT = 15500, P_REACT = 15800;
+/* pull animation, ms from the moment the ball leaves the drum */
+const P_CUP = 2500, P_GRAB = 3100, P_UP = 4300, P_REVEAL = 4800, P_PLACE = 6800, P_SLOT = 7700;
 let L = null;
 
 function lotTeams() {
@@ -1289,6 +1289,8 @@ function lotTeams() {
   if (String(league.season) !== String(LOTTERY.standingsSeason)) return null;
   return order(S).slice(-n).reverse();
 }
+/* Chance of each pick. Pulling balls until each team runs out gives the same odds as
+   "a team's share of the balls left", so this is exact for the elimination format. */
 function lotOdds(balls) {
   const n = balls.length, P = balls.map(() => Array(n).fill(0));
   const rec = (left, pick, p) => {
@@ -1305,19 +1307,23 @@ async function lotUnit(s) {
   let x = 0; for (let i = 0; i < 6; i++) x = x * 256 + b[i];
   return x / 2 ** 48;
 }
-/* Pull balls one at a time. First ball out = #1 pick. Once a team is picked, its other balls leave the machine. */
+/* Reverse lottery: pull one ball at a time. When a team's last ball comes out, it takes the worst pick left.
+   The last team with a ball in the machine picks first. */
 async function lotDraw(seed, balls) {
-  const n = balls.length, nums = []; let c = 1;
-  balls.forEach((b, i) => { nums[i] = []; for (let k = 0; k < b; k++) nums[i].push(c++); });
-  let left = [...Array(n).keys()]; const out = [];
-  for (let k = 0; k < n; k++) {
-    const pool = []; for (const i of left) for (const num of nums[i]) pool.push([i, num]);
-    let pick = [left[0], null];
-    if (left.length > 1 && pool.length) pick = pool[Math.floor(await lotUnit(seed + ':' + k) * pool.length)];
-    if (left.length === 1) pick = [left[0], null];
-    out.push({i: pick[0], ball: pick[1]}); left = left.filter(j => j !== pick[0]);
+  const n = balls.length; let pool = [], c = 1;
+  balls.forEach((b, i) => { for (let k = 0; k < b; k++) pool.push({num: c++, i}); });
+  const left = balls.slice(), seq = [], picks = Array(n).fill(null);
+  balls.forEach((b, i) => { if (!b) picks[n - 1 - picks.filter(x => x != null).length] = i; });
+  let alive = () => left.map((b, i) => b > 0 ? i : -1).filter(i => i >= 0 && !picks.includes(i));
+  for (let k = 0; alive().length > 1; k++) {
+    const x = pool[Math.floor(await lotUnit(seed + ':' + k) * pool.length)];
+    pool = pool.filter(y => y !== x); left[x.i]--;
+    let elim = 0;
+    if (!left[x.i]) { elim = n - picks.filter(v => v != null).length; picks[elim - 1] = x.i; }
+    seq.push({num: x.num, i: x.i, left: left[x.i], elim});
   }
-  return out;
+  const w = alive()[0]; if (w != null) picks[0] = w;
+  return {seq, picks};
 }
 async function drandGet(path) {
   let err;
@@ -1334,35 +1340,73 @@ function lotDrawAt() {
   return isNaN(t) ? null : {t, test: false};
 }
 const lotName = i => T[L.ids[i]]?.name || 'Team ' + L.ids[i];
+const ordW = p => ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'][p - 1] || p + 'th';
+const numW = v => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][v] ?? String(v);
+const poss = s => s + (/s$/i.test(s) ? "'" : "'s");
+const rec = i => { const s = S[L.ids[i]]; return s ? `${s.w} and ${s.l}` : ''; };
 
-/* ---------- the show script: same on every phone, built from the draw ---------- */
-function lotScript(res) {
-  const n = L.n, B = L.B, P = lotOdds(L.balls), nm = lotName, lines = [], pulls = [];
-  const say = (t, text) => lines.push({t, text});
-  say(0, `Good evening, Fellas, and welcome to the ${LOTTERY.draftYear} draft lottery! I'm ${HOST}.`);
-  say(6500, `${n} teams. ${B} balls. One shot at the number one pick.`);
-  say(11500, `${nm(0)} had the worst season, so they get the most balls: ${L.balls[0]}. That's a ${pct(P[0][0])} shot at number one.`);
-  say(L_INTRO + 500, 'Let\'s mix \'em up!');
-  say(L_INTRO + 5500, 'Every ball in there is a dream. Most of them are about to be crushed.');
-  const tease = ['Here we go. The big one. The number one pick of the draft…', 'Number two. Still a franchise-changer…', 'Number three. Somebody\'s getting a nice consolation prize…'];
-  for (let k = 0; k < n - 1; k++) {
-    const b = L_MIXEND + k * L_STEP, x = res[k], p = P[x.i][k];
-    pulls.push({k, b});
-    say(b, tease[k] || `Now for pick number ${k + 1}…`);
-    say(b + P_LAUNCH, ['Here it comes…', 'Up the chute…', 'Coming out now…'][(x.ball + k) % 3]);
-    say(b + P_GRAB, 'And the ball is…');
-    say(b + P_REVEAL, `Ball ${x.ball}! That's ${nm(x.i)}!`);
+/* ---------- the show script: built from the draw, identical on every phone ---------- */
+function lotScript(dr) {
+  const n = L.n, B = L.B, P = lotOdds(L.balls), nm = lotName, lines = [], pulls = [], pickAt = Array(n).fill(Infinity);
+  const dur = s => s.length * 66 + 700;
+  let t = 0;
+  const say = (text, gap = 300) => { lines.push({t, text}); const d = dur(text); t += d + gap; return d; };
+  const fav = P.map((p, i) => i).sort((a, b) => P[b][0] - P[a][0])[0], dog = P.map((p, i) => i).sort((a, b) => P[a][0] - P[b][0])[0];
+  say(`Good evening, everybody, and welcome to the ${LOTTERY.draftYear} Fellas draft lottery. I'm ${HOST}. ${numW(n)[0].toUpperCase() + numW(n).slice(1)} teams, ${B} balls, and one first overall pick.`);
+  say(`Here's how it works. We pull the balls out one at a time. When a team's last ball comes out, they're done, and they take the worst pick still on the board. The last team with a ball in that machine picks first.`);
+  say(`The favourite tonight is ${nm(fav)}. A ${rec(fav)} season gets you ${numW(L.balls[fav])} balls, and a ${pct(P[fav][0])} chance at number one. Worst record, best odds. That's the deal.`);
+  if (dog !== fav) say(`At the other end, ${nm(dog)} with ${numW(L.balls[dog])} ball${L.balls[dog] === 1 ? '' : 's'}. ${pct(P[dog][0])}. They need some chaos.`);
+  const mixStart = t;
+  say(`Alright. Let's fire up the machine.`, 900);
+  say(`Every one of those balls is somebody's season. Let's find out whose is over.`, 1200);
+  const mixEnd = Math.max(t, mixStart + 9000); t = mixEnd;
+
+  const left = L.balls.slice(), teased = new Set(); let outCount = 0;
+  dr.seq.forEach((x, k) => {
+    const alive = left.map((b, i) => b > 0 ? i : -1).filter(i => i >= 0);
+    const ballsIn = left.reduce((a, b) => a + b, 0);
+    let tease;
+    if (alive.length === 2) { const [a, b] = alive; tease = k && dr.seq[k - 1].elim ? `And then there were two. ${nm(a)} with ${numW(left[a])}, ${nm(b)} with ${numW(left[b])}. This is for the first overall pick.` : ['Next ball…', 'Here it comes…', 'Reaching in…'][k % 3]; }
+    else { const low = alive.filter(i => left[i] === 1 && !teased.has(i)); if (low.length && k % 2 === 0) { teased.add(low[0]); tease = `${nm(low[0])} ${L.balls[low[0]] === 1 ? 'came in with one ball and still has it' : 'is hanging on by one ball'}. Wrong pull here and they're picking ${ordW(n - outCount)}.`; } else tease = ['Next ball.', `Pull number ${k + 1}.`, 'Back into the machine.', `${ballsIn} balls left. Let's go.`, 'Who loses one?'][(x.num + k) % 5]; }
+    lines.push({t, text: tease});
+    const launch = t + Math.min(dur(tease), 2600);
+    left[x.i]--;
+    const reveal = launch + P_REVEAL;
     let react;
-    if (k === 0 && x.i === 0) react = `The worst record cashes in. ${nm(0)}, you're on the clock next year.`;
-    else if (p < .15) react = `What a jump! ${nm(x.i)} had just a ${pct(p)} chance of landing here.`;
-    else if (k === 0) react = `${nm(x.i)} jumps to the front of the line. Bad news for ${nm(0)}.`;
-    else react = [`${nm(x.i)} takes pick number ${k + 1}. Solid.`, `Pick ${k + 1} goes to ${nm(x.i)}. They'll take it.`][x.ball % 2];
-    say(b + P_REACT, react);
-  }
-  const fb = L_MIXEND + (n - 1) * L_STEP;
-  say(fb, `That leaves one team… ${nm(res[n - 1].i)}, you're at number ${n}.`);
-  say(fb + 7000, `So it's official: ${nm(res[0].i)} picks first in ${LOTTERY.draftYear}! Congratulations, and good luck, boys.`);
-  return {lines, pulls, fb, end: fb + 16000, reveal: k => k < n - 1 ? L_MIXEND + k * L_STEP + P_REVEAL : fb + 3000};
+    if (x.elim) {
+      outCount++;
+      const p = P[x.i][0];
+      if (x.i === fav && x.elim > 1) react = `Oh, wow. That's the last ${nm(x.i)} ball. The favourite is out, and they'll pick ${ordW(x.elim)}. ${pct(p)} to win this thing, and the machine said no.`;
+      else if (x.elim === 2) react = `That's ${poss(nm(x.i))} last ball! They're out, and they'll pick second.`;
+      else react = [`That's the last ${nm(x.i)} ball. They're done, and they'll pick ${ordW(x.elim)}.`, `${nm(x.i)} is out of balls. Pick number ${x.elim} for them. Tough night.`][x.num % 2];
+    } else if (x.left === 1) react = `That's ${nm(x.i)}. They're down to their last ball.`;
+    else if (x.i === fav && x.left <= L.balls[fav] / 2) react = `Another one for ${nm(x.i)}. The favourite is down to ${numW(x.left)}. Starting to get uncomfortable.`;
+    else react = [`That's a ${nm(x.i)} ball. They're down to ${numW(x.left)}.`, `${nm(x.i)} loses one. ${numW(x.left)[0].toUpperCase() + numW(x.left).slice(1)} left, still very much alive.`, `${nm(x.i)}. ${numW(x.left)[0].toUpperCase() + numW(x.left).slice(1)} to go for them.`][(x.num + k) % 3];
+    lines.push({t: reveal, text: react});
+    pulls.push({...x, k, t: launch});
+    if (x.elim) pickAt[x.elim - 1] = reveal;
+    t = Math.max(reveal + dur(react) + (x.elim ? 1400 : 300), launch + 8400);
+  });
+  const w = dr.picks[0], winT = t;
+  pickAt[0] = winT;
+  say(`And that's it! ${nm(w)} is the last team standing. ${nm(w)} will pick first in the ${LOTTERY.draftYear} draft!`, 900);
+  const p = P[w][0];
+  say(w === fav ? `The favourite holds. They came in at ${pct(p)}, and after a ${rec(w)} season, they get the top pick. That's how it's supposed to work.` : p < .2 ? `Nobody saw that coming. ${nm(w)} had a ${pct(p)} shot and walked out with the whole thing. That's why you hold a lottery.` : `${pct(p)} coming in, and they cash it. ${nm(fav)} fans won't love it, but that's the machine.`);
+  say(`That'll do it for the ${LOTTERY.draftYear} lottery. For ${HOST}, good luck in the draft, boys.`, 2500);
+  return {lines, pulls, pickAt, winT, mixStart, mixEnd, end: t};
+}
+
+/* ---------- logos ---------- */
+function lotLogos() {
+  return L.ids.map((r, i) => {
+    const t = T[r] || {}, col = LOT_COL[i % LOT_COL.length];
+    const cv = document.createElement('canvas'); cv.width = cv.height = 96; const c = cv.getContext('2d');
+    c.fillStyle = col; c.fillRect(0, 0, 96, 96); c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(0, 60, 96, 36);
+    c.fillStyle = '#fff'; c.font = '700 44px "Barlow Condensed",Arial Narrow,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(initials(t.name || '?'), 48, 50);
+    const o = {img: cv};
+    if (t.avatar) { const im = new Image(); im.onload = () => { o.img = im; }; im.src = t.avatar; }
+    return o;
+  });
 }
 
 /* ---------- page ---------- */
@@ -1377,7 +1421,7 @@ function renderLottery() {
   const P = lotOdds(balls), final = doneThrough >= regEnd;
   const rows = ids.map((r, i) => `<tr><td><span class="lsw" style="background:${LOT_COL[i % LOT_COL.length]}"></span></td><td class="tn"><div style="display:flex;gap:10px;align-items:center">${av(T[r])}<div><div style="font-weight:600;line-height:1.2">${tn(r)}</div><div class="small muted">${recStr(r)} · ${fInt(S[r]?.pf || 0)} pts</div></div></div></td><td><b>${balls[i]}</b></td>${P[i].map(p => `<td>${p > 0 && p < .005 ? '<1%' : pct(p)}</td>`).join('')}</tr>`).join('');
   el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:14px">
-    <div><h2>${LOTTERY.draftYear} draft lottery</h2><p class="muted" style="margin:0">The bottom ${n} teams from ${esc(LOTTERY.standingsSeason)} fight for the top ${n} picks. Worse record, more balls. First ball out gets #1.</p></div>
+    <div><h2>${LOTTERY.draftYear} draft lottery</h2><p class="muted" style="margin:0">The bottom ${n} teams from ${esc(LOTTERY.standingsSeason)} fight for the top ${n} picks. Balls come out one at a time. Run out and you take the worst pick left. Last team standing picks first.</p></div>
     <div class="filters" id="lbtns"><button type="button" class="fbtn" id="lsnd" aria-pressed="false">Turn on commentary</button><button type="button" class="fbtn" id="lprac">Practice draw</button></div></div>
   ${LOTTERY.ballsSet ? '' : '<p class="lwarn">Ball counts are placeholders until the commissioner sets them.</p>'}
   ${!LOTTERY.teams.length && !final ? `<p class="lwarn">The ${esc(LOTTERY.standingsSeason)} regular season isn't over, so the lottery teams can still change.</p>` : ''}
@@ -1387,51 +1431,54 @@ function renderLottery() {
       <div class="lcom"><b>${HOST}</b><span id="lsay"></span></div>
       <div class="lcvw"><canvas id="lcv" aria-label="Lottery machine with ${B} balls and a host"></canvas><div class="lbig" id="lbig" aria-live="polite"></div></div>
     </div>
-    <div class="card" style="padding:16px"><h3 style="margin-bottom:10px">Results</h3><ol class="lres" id="lres"></ol></div>
+    <div class="card" style="padding:16px"><h3 style="margin-bottom:10px">Results</h3><ol class="lres" id="lres"></ol><div class="lalive" id="lalive"></div></div>
   </div>
   <div class="card scroll" style="margin-top:16px"><table class="t lodds"><thead><tr><th></th><th>Team</th><th>Balls</th>${balls.map((_, k) => `<th>#${k + 1}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
-  <p class="note">Each column is that team's chance of landing that pick. ${B} balls in total. The live show runs about two minutes.</p>
+  <p class="note">Each column is that team's chance of landing that pick. ${B} balls in total. The live show runs two to three minutes.</p>
   <details class="note" style="margin-top:14px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">How we know it's fair</summary><p>Nobody picks the balls, not even the commissioner. When the show starts, every phone fetches the same random number from drand, a public randomness beacon run by a group of universities and companies (the League of Entropy). It publishes a new number every 30 seconds and nobody can know it ahead of time. Every phone turns that number into the same pulls, so everyone watches the same draw at the same moment. The round number shows under the machine once the draw runs, so anyone can check it. Practice draws use your phone's own random numbers and only show on your screen.</p></details>`;
   lotInit(el, ids);
 }
 function lotInit(el, ids) {
   const balls = LOTTERY.balls;
-  L = {el, ids, balls, n: balls.length, B: balls.reduce((a, b) => a + b, 0), at: lotDrawAt(), ready: true, mode: 'idle', res: null, shown: -9, raf: 0, bs: [], cv: $('#lcv'), conf: [], fired: new Set(), sound: false, said: -1};
+  L = {el, ids, balls, n: balls.length, B: balls.reduce((a, b) => a + b, 0), at: lotDrawAt(), ready: true, mode: 'idle', dr: null, shown: '', raf: 0, bs: [], cv: $('#lcv'), conf: [], fired: new Set(), sound: false, said: -1};
+  L.logos = lotLogos();
   lotSetupBalls();
   $('#lprac').onclick = lotPractice;
   $('#lsnd').onclick = () => {
     L.sound = !L.sound; $('#lsnd').setAttribute('aria-pressed', L.sound); $('#lsnd').textContent = L.sound ? 'Commentary on' : 'Turn on commentary';
-    if (!L.sound) speechSynthesis?.cancel(); else lotSpeak('Commentary is on.');
+    if (!L.sound) speechSynthesis?.cancel(); else lotSpeak(`${HOST} here. Good to be with you.`);
   };
   addEventListener('resize', () => L && lotSize());
   lotSize();
   if (L.at) lotSync(); else L.mode = 'unset';
   lotLoop();
 }
+/* Best voice the phone has: the natural/premium/enhanced voices sound far less robotic than the defaults */
 function lotVoice() {
   const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
-  return vs.find(v => /en-CA/i.test(v.lang)) || vs.find(v => /daniel|alex|aaron|guy|david|male|google uk english male/i.test(v.name)) || vs.find(v => /en-US/i.test(v.lang)) || vs[0];
+  const score = v => (/natural|neural|premium|enhanced|siri/i.test(v.name) ? 40 : 0) + (/google uk english male|daniel|aaron|arthur|guy|ryan|davis|tony|andrew|brian|christopher|eric|liam|evan|nathan|tom/i.test(v.name) ? 20 : 0) + (/en-(CA|US|GB)/i.test(v.lang) ? 5 : 0) + (v.localService ? 0 : 3);
+  return vs.sort((a, b) => score(b) - score(a))[0];
 }
 function lotSpeak(text) {
   if (!('speechSynthesis' in window)) return;
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text); const v = lotVoice(); if (v) u.voice = v;
-  u.rate = 1.08; u.pitch = .85; speechSynthesis.speak(u);
+  const u = new SpeechSynthesisUtterance(text.replace(/…/g, '...')); const v = lotVoice(); if (v) u.voice = v;
+  u.rate = 1.02; u.pitch = .95; speechSynthesis.speak(u);
 }
 function lotSetupBalls() {
   let c = 1; L.bs = [];
-  L.balls.forEach((b, i) => { for (let k = 0; k < b; k++) L.bs.push({i, num: c++, x: 0, y: 0, vx: (Math.random() - .5) * 2, vy: 0, fade: 1}); });
+  L.balls.forEach((b, i) => { for (let k = 0; k < b; k++) L.bs.push({i, num: c++, x: 0, y: 0, vx: (Math.random() - .5) * 2, vy: 0}); });
   L.placed = false; L.conf = []; L.fired = new Set(); L.said = -1; L.sayTxt = null;
 }
 function lotSize() {
   const cv = L.cv; if (!cv) return;
   const w = cv.parentElement.clientWidth, dpr = devicePixelRatio || 1;
-  const R = Math.min(w * .26, 160), s = R / 100, slotH = 96, cy = slotH + 26 + R, h = cy + R + 44;
+  const R = Math.min(w * .26, 160), s = R / 100, slotH = 96, cy = slotH + 26 + R;
+  const r = Math.max(11, Math.min(R * .15, R * .66 / Math.sqrt(L.B + 2))), base = cy + R + 32, h = base + r * 1.6 + 30;
   cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.width = w * dpr; cv.height = h * dpr;
-  const cx = Math.max(R + 14, w * .36), hx = Math.min(w - 44 * s, cx + R + 100 * s), base = h - 12;
+  const cx = Math.max(R + 14, w * .36), hx = Math.min(w - 44 * s, cx + R + 100 * s);
   const old = L.G;
-  L.G = {w, h, dpr, R, s, cx, cy, hx, base, r: Math.max(9, Math.min(R * .13, R * .62 / Math.sqrt(L.B + 2))), slotY: 44,
-    cup: {x: hx - 62 * s, y: base - 118 * s}, headY: base - 188 * s};
+  L.G = {w, h, dpr, R, s, cx, cy, hx, base, r, slotY: 44, cup: {x: hx - 62 * s, y: base - 118 * s}, headY: base - 188 * s};
   L.G.chuteY = Math.min(L.G.cup.y - 30 * s, cy - R - 26);
   if (!old || !L.placed) {
     const G = L.G; L.bs.forEach((b, k) => { const a = k * 2.4, d = (G.R - G.r * 1.5) * Math.sqrt((k + .5) / L.B); b.x = G.cx + Math.cos(a) * d; b.y = G.cy + Math.sin(a) * d * .5 + G.R * .35; });
@@ -1444,10 +1491,10 @@ async function lotPractice() {
   const seed = [...a].map(x => x.toString(16).padStart(2, '0')).join('');
   lotStart(await lotDraw(seed, L.balls), Date.now() + 800, 'practice');
 }
-function lotStart(res, T0, mode) {
+function lotStart(dr, T0, mode) {
   lotSetupBalls(); lotSize();
-  Object.assign(L, {res, T0, mode, shown: -9, sc: lotScript(res)});
-  $('#lbig').textContent = ''; lotResults(-1);
+  Object.assign(L, {dr, T0, mode, shown: '', first: true, sc: lotScript(dr)});
+  $('#lbig').textContent = ''; $('#lbig').classList.remove('pop');
   lotLoop();
 }
 async function lotSync() {
@@ -1464,13 +1511,10 @@ async function lotSync() {
       try {
         const d = await drandGet('/public/' + round);
         L.rand = d.randomness;
-        const res = await lotDraw(d.randomness, L.balls);
-        L.syncRes = res;
-        lotSetupBalls(); lotSize();
-        Object.assign(L, {res, T0: rt + 4000, shown: -9, sc: lotScript(res)});
-        L.mode = Date.now() > L.T0 + L.sc.end ? 'done' : 'live';
-        $('#lbig').textContent = '';
-        lotLoop();
+        const dr = await lotDraw(d.randomness, L.balls);
+        L.syncDr = dr;
+        lotStart(dr, rt + 4000, 'live');
+        if (Date.now() > L.T0 + L.sc.end) L.mode = 'done';
       } catch (e) { setTimeout(tick, 1500); }
     };
     tick();
@@ -1480,25 +1524,31 @@ function lotCountdown(ms) {
   const s = Math.max(0, Math.ceil(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
   return (d ? d + 'd ' : '') + (d || h ? h + 'h ' : '') + (d || h || m ? m + 'm ' : '') + x + 's';
 }
-function lotEmpty() { if (L.shown !== -2) { L.shown = -2; $('#lres').innerHTML = L.ids.map((_, k) => `<li class="lpend"><span class="lpk">#${k + 1}</span><span class="muted">?</span></li>`).join(''); } }
-function lotResults(cnt) {
-  if (cnt === L.shown) return;
-  const first = L.shown === -9;
-  L.shown = cnt;
+function lotResults(t) {
+  const sc = L.sc, dr = L.dr, rev = sc ? L.ids.map((_, p) => t >= sc.pickAt[p]) : L.ids.map(() => false);
+  const key = rev.join() + (sc ? 'y' : 'n');
+  if (key === L.shown) return;
+  const prev = L.shown ? L.shown.split(',').map(v => v.startsWith('true')) : rev.map(() => false), first = L.first;
+  L.shown = key; L.first = false;
   const P = lotOdds(L.balls);
-  $('#lres').innerHTML = L.ids.map((_, k) => {
-    if (!L.res || k > cnt) return `<li class="lpend"><span class="lpk">#${k + 1}</span><span class="muted">${L.res && k === cnt + 1 ? 'Next up…' : '?'}</span></li>`;
-    const x = L.res[k], r = L.ids[x.i];
-    return `<li class="${k === cnt && !first ? 'lnew' : ''}"><span class="lpk">#${k + 1}</span><span style="display:flex;gap:10px;align-items:center;min-width:0">${av(T[r])}<span style="min-width:0"><b>${tn(r)}</b><span class="small muted" style="display:block">${x.ball ? 'Ball ' + x.ball : 'Last team left'} · was ${pct(P[x.i][k])} to land here</span></span></span><span class="lsw" style="background:${LOT_COL[x.i % LOT_COL.length]}"></span></li>`;
+  let newest = -1;
+  $('#lres').innerHTML = L.ids.map((_, p) => {
+    if (!rev[p]) return `<li class="lpend"><span class="lpk">#${p + 1}</span><span class="muted">?</span></li>`;
+    if (!prev[p]) newest = p;
+    const i = dr.picks[p], r = L.ids[i];
+    return `<li class="${!prev[p] && !first ? 'lnew' : ''}"><span class="lpk">#${p + 1}</span><span style="display:flex;gap:10px;align-items:center;min-width:0">${av(T[r])}<span style="min-width:0"><b>${tn(r)}</b><span class="small muted" style="display:block">${p === 0 ? 'Last team standing' : 'Out of balls'} · was ${pct(P[i][p])} to land here</span></span></span><span class="lsw" style="background:${LOT_COL[i % LOT_COL.length]}"></span></li>`;
   }).join('');
-  if (cnt >= 0 && !first && L.res) {
-    const x = L.res[cnt], last = cnt === L.n - 1;
-    $('#lbig').innerHTML = `<small>${last ? 'Last team left · #' + L.n + ' pick' : '#' + (cnt + 1) + ' pick · ball ' + x.ball}</small>${tn(L.ids[x.i])}`;
-    $('#lbig').style.setProperty('--c', LOT_COL[x.i % LOT_COL.length]);
+  if (newest >= 0 && !first) {
+    const i = dr.picks[newest];
+    $('#lbig').innerHTML = `<small>${newest === 0 ? '#1 pick · last team standing' : '#' + (newest + 1) + ' pick · out of balls'}</small>${tn(L.ids[i])}`;
+    $('#lbig').style.setProperty('--c', LOT_COL[i % LOT_COL.length]);
     $('#lbig').classList.remove('pop'); void $('#lbig').offsetWidth; $('#lbig').classList.add('pop');
-    clearTimeout(L.bigT); L.bigT = setTimeout(() => $('#lbig')?.classList.remove('pop'), 3400);
-    if (L.mode === 'live' && navigator.vibrate) navigator.vibrate(cnt === 0 ? [80, 60, 140] : 60);
+    if (L.mode === 'live' && navigator.vibrate) navigator.vibrate(newest === 0 ? [80, 60, 140] : 60);
   }
+}
+function lotAlive(left, on) {
+  const h = on ? L.ids.map((r, i) => `<span class="${left[i] ? '' : 'out'}"><i style="background:${LOT_COL[i % LOT_COL.length]}"></i>${tn(r)} <b>${left[i]}</b></span>`).join('') : '';
+  if (L.aliveH !== h) { L.aliveH = h; $('#lalive').innerHTML = h ? '<div class="small muted" style="margin:12px 0 6px">Balls left in the machine</div>' + h : ''; }
 }
 function lotLoop() {
   if (!L || L.raf) return;
@@ -1511,60 +1561,63 @@ function lotLoop() {
 }
 function lotRestore() {
   lotSetupBalls(); lotSize(); $('#lbig').textContent = ''; $('#lbig').classList.remove('pop');
-  if (L.syncRes) Object.assign(L, {res: L.syncRes, T0: L.rt + 4000, mode: 'done', shown: -9, sc: lotScript(L.syncRes)});
-  else Object.assign(L, {res: null, sc: null, mode: L.at ? 'wait' : 'unset', T0: L.rt ? L.rt + 4000 : 0, shown: -3});
+  if (L.syncDr) { lotStart(L.syncDr, L.rt + 4000, 'done'); }
+  else Object.assign(L, {dr: null, sc: null, mode: L.at ? 'wait' : 'unset', T0: L.rt ? L.rt + 4000 : 0, shown: '', first: true});
 }
 function lotDoneUI() {
   $('#lbtns').insertAdjacentHTML('afterbegin', `<button type="button" class="fbtn" id="lrep">Watch the replay</button><a class="fbtn" style="color:inherit;display:inline-flex;align-items:center;text-decoration:none" href="${DRAND[0]}/public/${L.round}" target="_blank" rel="noopener">Check the random number</a>`);
-  $('#lrep').onclick = () => lotStart(L.res, Date.now() + 800, 'replay');
+  $('#lrep').onclick = () => lotStart(L.dr, Date.now() + 800, 'replay');
 }
 const ease = t => t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.pow(1 - t, 3);
 const lerp = (a, b, t) => a + (b - a) * t;
 
 function lotFrame() {
-  const now = Date.now(), G = L.G, sc = L.sc, running = L.res && sc && ['live', 'done', 'practice', 'replay'].includes(L.mode);
+  const now = Date.now(), G = L.G, sc = L.sc, running = L.dr && sc && ['live', 'done', 'practice', 'replay'].includes(L.mode);
   const t = running ? now - L.T0 : -1;
-  let cnt = -1, mix = .2, txt = '', on = false, say = null, sayT = 0;
-  let pull = null; // active pull {k, x, b}
+  let mix = .2, txt = '', on = false, say = null, sayT = 0, pull = null;
+  const out = new Set(); let outList = [];
+  const left = L.balls.slice();
   if (running) {
-    for (let k = 0; k < L.n; k++) if (t >= sc.reveal(k)) cnt = k;
-    for (const p of sc.pulls) if (t >= p.b && t < p.b + L_STEP) pull = {...p, x: L.res[p.k], rt: t - p.b};
+    for (const p of sc.pulls) {
+      if (t >= p.t + P_REVEAL) { left[p.i]--; }
+      if (t >= p.t + P_SLOT) { out.add(p.num); if (!p.elim) outList.push(p); }
+      else if (t >= p.t) pull = {...p, rt: t - p.t};
+    }
     const tag = L.mode === 'practice' ? 'Practice · ' : L.mode === 'replay' ? 'Replay · ' : L.mode === 'live' ? 'Live · ' : '';
-    if (t < 0) { txt = tag + 'Starting…'; }
-    else if (t < L_INTRO) { txt = tag + 'Welcome'; mix = .3; on = true; }
-    else if (t < L_MIXEND) { txt = tag + 'Mixing the balls'; mix = 1; on = true; }
-    else if (t < sc.end) { txt = tag + (pull ? `The #${pull.k + 1} pick` : t < sc.fb + 7000 ? `The #${L.n} pick` : 'And your #1 pick is…'); mix = pull && pull.rt > P_LAUNCH - 500 && pull.rt < P_SLOT ? .35 : .7; on = true; }
+    const ballsIn = L.B - sc.pulls.filter(p => t >= p.t + P_REVEAL).length, teamsIn = left.filter(b => b > 0).length;
+    if (t < 0) txt = tag + 'Starting…';
+    else if (t < sc.mixStart) { txt = tag + 'Welcome'; mix = .3; on = true; }
+    else if (t < sc.mixEnd) { txt = tag + 'Mixing the balls'; mix = 1; on = true; }
+    else if (t < sc.winT) { txt = tag + `${ballsIn} balls left · ${teamsIn} teams alive`; mix = pull && pull.rt < P_SLOT ? .35 : .7; on = true; }
+    else if (t < sc.end) { txt = tag + 'We have a winner'; mix = .2; on = true; }
     else { txt = tag + 'Final' + (L.mode === 'practice' ? ' (only on your screen)' : ''); mix = .15; if (L.mode === 'live') L.mode = 'done'; }
     if (t >= sc.end && L.mode === 'done' && !$('#lrep')) lotDoneUI();
     if ((L.mode === 'practice' || L.mode === 'replay') && t > sc.end + 8000) { lotRestore(); return; }
     let li = -1; sc.lines.forEach((l, i) => { if (t >= l.t) li = i; });
     if (li >= 0 && t < sc.end) { say = sc.lines[li].text; sayT = t - sc.lines[li].t; }
-    else if (t >= sc.end) { say = `${lotName(L.res[0].i)} picks first. That's the show!`; sayT = 1e9; }
+    else if (t >= sc.end) { say = `${lotName(L.dr.picks[0])} picks first. That's the show.`; sayT = 1e9; }
     if (li !== L.said) { L.said = li; if (li >= 0 && L.sound && sayT < 2500 && L.mode !== 'done') lotSpeak(sc.lines[li].text); }
-    for (const ct of [sc.reveal(0), sc.fb + 7000]) if (t >= ct && t < ct + 400 && !L.fired.has(ct)) { L.fired.add(ct); lotConfetti(); }
-    lotResults(cnt);
-  } else if (L.mode === 'unset') { txt = 'Show time not set yet. Try a practice draw.'; say = 'No draw scheduled yet. Hit practice and I\'ll run one just for you.'; sayT = 1e9; lotEmpty(); }
-  else if (L.mode === 'err') { txt = "Can't reach the draw's random number. Retrying…"; say = 'Technical difficulties, folks. Stand by.'; sayT = 1e9; }
-  else if (L.T0 && now < L.rt) { txt = (L.at.test ? 'Test draw · ' : '') + 'Live in ' + lotCountdown(L.T0 - now) + ' · ' + new Date(L.T0).toLocaleString('en-CA', {weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}); say = 'Grab a drink and a seat. We go live soon.'; sayT = 1e9; lotEmpty(); }
-  else if (!L.rt) { txt = 'Loading the draw…'; }
-  else { txt = 'Getting the draw numbers…'; mix = .6; on = true; say = 'Hang on, the numbers are coming in…'; sayT = 1e9; }
+    for (const ct of [sc.winT]) if (t >= ct && t < ct + 400 && !L.fired.has(ct)) { L.fired.add(ct); lotConfetti(); }
+    lotResults(t); lotAlive(left, t >= 0);
+  } else {
+    if (L.mode === 'unset') { txt = 'Show time not set yet. Try a practice draw.'; say = 'No draw on the schedule yet. Hit practice and I\'ll run one just for you.'; sayT = 1e9; }
+    else if (L.mode === 'err') { txt = "Can't reach the draw's random number. Retrying…"; say = 'We\'re having some technical difficulties. Stand by.'; sayT = 1e9; }
+    else if (L.T0 && now < L.rt) { txt = (L.at.test ? 'Test draw · ' : '') + 'Live in ' + lotCountdown(L.T0 - now) + ' · ' + new Date(L.T0).toLocaleString('en-CA', {weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}); say = 'Grab a drink and a seat. We go live soon.'; sayT = 1e9; }
+    else if (!L.rt) txt = 'Loading the draw…';
+    else { txt = 'Getting the draw numbers…'; mix = .6; on = true; say = 'Numbers are coming in from the beacon. Hang tight.'; sayT = 1e9; }
+    lotResults(-1); lotAlive(left, false);
+  }
   if (L.txt !== txt) { L.txt = txt; $('#lstat').textContent = txt; }
   $('#ldot').classList.toggle('on', on);
-  const shown = say ? say.slice(0, Math.max(1, Math.floor(sayT / 38))) : '';
+  const shown = say ? say.slice(0, Math.max(1, Math.floor(sayT / 34))) : '';
   if (L.sayTxt !== shown) { L.sayTxt = shown; $('#lsay').textContent = shown; }
-  const talking = say && (sayT < say.length * 38 + 250 || (L.sound && speechSynthesis?.speaking));
+  const talking = say && (sayT < say.length * 34 + 250 || (L.sound && speechSynthesis?.speaking));
 
-  /* which balls are where */
-  const drawn = new Set(), gone = new Set();
-  if (running) for (let k = 0; k <= cnt; k++) { gone.add(L.res[k].i); if (L.res[k].ball) drawn.add(L.res[k].ball); }
-  const pullNum = pull && pull.rt >= P_LAUNCH ? pull.x.ball : null;
-
-  /* physics */
-  const inner = G.R - G.r - 2, live = [];
+  /* physics for balls still in the drum */
+  const pullNum = pull ? pull.num : null, inner = G.R - G.r - 2, live = [];
   for (const b of L.bs) {
-    if (b.num === pullNum || drawn.has(b.num)) continue;
-    if (gone.has(b.i)) b.fade = Math.max(0, b.fade - .03);
-    if (b.fade > 0) live.push(b);
+    if (b.num === pullNum || out.has(b.num)) continue;
+    live.push(b);
     b.vy += .16;
     if (Math.random() < .5 * mix && b.y - G.cy > -G.R * .2) { b.vy -= Math.random() * 1.7 * mix; b.vx += (Math.random() - .5) * 1.9 * mix; }
     b.vx *= .995; b.vy *= .995; b.x += b.vx; b.y += b.vy;
@@ -1578,96 +1631,106 @@ function lotFrame() {
 
   /* host's free hand */
   const s = G.s, rest = {x: G.hx - 40 * s, y: G.base - 70 * s}, up = {x: G.hx - 38 * s, y: G.headY - 58 * s};
-  let hand = rest, held = null;
+  let hand = rest;
   if (pull) {
     const r = pull.rt;
     if (r < P_CUP) hand = rest;
     else if (r < P_GRAB) { const k = ease((r - P_CUP) / (P_GRAB - P_CUP)); hand = {x: lerp(rest.x, G.cup.x, k), y: lerp(rest.y, G.cup.y, k)}; }
-    else if (r < P_UP) { const k = ease((r - P_GRAB) / (P_UP - P_GRAB)); hand = {x: lerp(G.cup.x, up.x, k), y: lerp(G.cup.y, up.y, k)}; held = 1; }
-    else if (r < P_PLACE) { hand = {x: up.x, y: up.y + Math.sin(r / 140) * 2}; held = 1; }
+    else if (r < P_UP) { const k = ease((r - P_GRAB) / (P_UP - P_GRAB)); hand = {x: lerp(G.cup.x, up.x, k), y: lerp(G.cup.y, up.y, k)}; }
+    else if (r < P_PLACE) hand = {x: up.x, y: up.y + Math.sin(r / 140) * 2};
     else if (r < P_SLOT + 600) { const k = ease((r - P_PLACE) / (P_SLOT + 600 - P_PLACE)); hand = {x: lerp(up.x, rest.x, k), y: lerp(up.y, rest.y, k)}; }
   }
   const wave = running && t >= 0 && t < 3000 ? Math.sin(t / 160) : 0;
   if (wave) hand = {x: G.hx - 60 * s + wave * 10 * s, y: G.headY - 50 * s};
+  const cheer = running && t >= sc.winT && t < sc.winT + 4000;
+  if (cheer) hand = {x: G.hx - 30 * s, y: G.headY - 70 * s + Math.sin(t / 110) * 6 * s};
 
   /* draw */
   const c = L.cv.getContext('2d'); c.setTransform(G.dpr, 0, 0, G.dpr, 0, 0); c.clearRect(0, 0, G.w, G.h);
-  // spotlights
   const sp = (x, a) => { const g = c.createRadialGradient(x, G.h, 0, x, G.h, G.h * .95); g.addColorStop(0, `rgba(255,236,190,${a})`); g.addColorStop(1, 'rgba(255,236,190,0)'); c.fillStyle = g; c.fillRect(0, 0, G.w, G.h); };
   sp(G.cx, .16 + (on ? .05 * Math.sin(now / 300) : 0)); sp(G.hx, .1);
-  // stage floor
   c.fillStyle = '#082419'; c.fillRect(0, G.base, G.w, G.h - G.base);
   c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(0, G.base, G.w, 2);
+  c.fillStyle = 'rgba(200,225,212,.55)'; c.font = '600 12px Barlow,system-ui,sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText('Out', 10, G.base + 10 + G.r * .7);
+  const rackX = j => 52 + G.r * .7 + j * (G.r * 1.4 + 4);
   // slots
   const slotX = k => G.cx + (k - (L.n - 1) / 2) * Math.min(74, (G.w * .62) / L.n);
   for (let k = 0; k < L.n; k++) {
-    const x = slotX(k), filled = running && k <= cnt;
-    c.beginPath(); c.arc(x, G.slotY, G.r + 8, 0, 7); c.fillStyle = filled ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.06)'; c.fill();
+    const x = slotX(k);
+    c.beginPath(); c.arc(x, G.slotY, G.r + 8, 0, 7); c.fillStyle = 'rgba(255,255,255,.07)'; c.fill();
     c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 1; c.stroke();
     c.fillStyle = '#b9d3c5'; c.font = '700 14px "Barlow Condensed",Arial Narrow,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText('#' + (k + 1), x, G.slotY + G.r + 26);
   }
-  // chute: up from the drum, across to the cup
+  // chute + cup
   c.strokeStyle = 'rgba(200,225,212,.16)'; c.lineWidth = G.r * 2 + 5; c.lineJoin = 'round'; c.lineCap = 'butt';
   c.beginPath(); c.moveTo(G.cx, G.cy - G.R + 4); c.lineTo(G.cx, G.chuteY); c.lineTo(G.cup.x, G.chuteY); c.lineTo(G.cup.x, G.cup.y - G.r); c.stroke();
-  // cup
   c.fillStyle = '#c9d6cf'; c.beginPath(); c.moveTo(G.cup.x - G.r - 8, G.cup.y - 2); c.lineTo(G.cup.x + G.r + 8, G.cup.y - 2); c.lineTo(G.cup.x + G.r, G.cup.y + G.r + 6); c.lineTo(G.cup.x - G.r, G.cup.y + G.r + 6); c.closePath(); c.fill();
   // stand + drum
   c.fillStyle = '#c9d6cf'; c.fillRect(G.cx - 6, G.cy + G.R - 4, 12, G.base - G.cy - G.R + 4); c.fillRect(G.cx - G.R * .5, G.base - 8, G.R, 8);
-  const spin = running && t >= L_INTRO && t < L_MIXEND ? (t - L_INTRO) / 120 : now / 2400;
+  const spin = running && t >= sc.mixStart && t < sc.mixEnd ? (t - sc.mixStart) / 120 : now / 2400;
   c.beginPath(); c.arc(G.cx, G.cy, G.R, 0, 7); c.fillStyle = 'rgba(235,244,239,.10)'; c.fill();
   c.save(); c.beginPath(); c.arc(G.cx, G.cy, G.R, 0, 7); c.clip();
   c.strokeStyle = 'rgba(235,244,239,.16)'; c.lineWidth = 2;
   for (let k = 0; k < 6; k++) { const a = spin + k * Math.PI / 6; c.beginPath(); c.ellipse(G.cx, G.cy, G.R * Math.abs(Math.cos(a)), G.R, 0, 0, 7); c.stroke(); }
   c.restore();
   c.beginPath(); c.arc(G.cx, G.cy, G.R, 0, 7); c.lineWidth = 5; c.strokeStyle = '#d9e6df'; c.stroke();
-  const ball = (x, y, b, a, sz = 1) => {
+  const ball = (x, y, b, a = 1, sz = 1, glow = 0) => {
     const r = G.r * sz; c.globalAlpha = a;
+    if (glow) { c.beginPath(); c.arc(x, y, r + 6 + glow * 3, 0, 7); c.fillStyle = 'rgba(255,225,140,.35)'; c.fill(); }
     c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = LOT_COL[b.i % LOT_COL.length]; c.fill();
-    c.beginPath(); c.arc(x - r * .35, y - r * .4, r * .28, 0, 7); c.fillStyle = 'rgba(255,255,255,.35)'; c.fill();
-    c.beginPath(); c.arc(x, y, r * .55, 0, 7); c.fillStyle = '#fff'; c.fill();
-    c.fillStyle = '#14201a'; c.font = `700 ${Math.round(r * .78)}px "Barlow Condensed",Arial Narrow,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(b.num, x, y + 1);
+    c.beginPath(); c.arc(x, y, r * .78, 0, 7); c.fillStyle = '#fff'; c.fill();
+    const lg = L.logos[b.i]?.img;
+    c.save(); c.beginPath(); c.arc(x, y, r * .7, 0, 7); c.clip();
+    try { c.drawImage(lg, x - r * .7, y - r * .7, r * 1.4, r * 1.4); } catch (e) {}
+    c.restore();
+    c.beginPath(); c.arc(x - r * .4, y - r * .45, r * .22, 0, 7); c.fillStyle = 'rgba(255,255,255,.45)'; c.fill();
     c.globalAlpha = 1;
   };
+  const winGlow = running && t >= sc.winT ? 1 + Math.sin(now / 200) : 0;
   c.save(); c.beginPath(); c.arc(G.cx, G.cy, G.R - 3, 0, 7); c.clip();
-  for (const b of L.bs) if (b.num !== pullNum && !drawn.has(b.num) && b.fade > 0) ball(b.x, b.y, b, b.fade);
+  for (const b of live) ball(b.x, b.y, b, 1, 1, winGlow && b.i === L.dr.picks[0] ? winGlow : 0);
   c.restore();
   c.beginPath(); c.arc(G.cx - G.R * .35, G.cy - G.R * .4, G.R * .32, Math.PI * 1.05, Math.PI * 1.45); c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 5; c.lineCap = 'round'; c.stroke();
-  if (running) for (let k = 0; k <= cnt; k++) { const x = L.res[k]; if (x.ball && !(pull && pull.k === k && pull.rt < P_SLOT)) ball(slotX(k), G.slotY, L.bs[x.ball - 1], 1); }
-
-  // the pulled ball
+  // balls already out: eliminating balls sit in their pick slot, the rest in the Out rack
+  if (running) {
+    for (const p of sc.pulls) if (out.has(p.num) && p.elim) ball(slotX(p.elim - 1), G.slotY, L.bs[p.num - 1]);
+    outList.forEach((p, j) => ball(rackX(j), G.base + 10 + G.r * .7, L.bs[p.num - 1], .8, .7));
+    if (t >= sc.winT) { const k = ease((t - sc.winT) / 900); ball(lerp(G.cx, slotX(0), k), lerp(G.cy, G.slotY, k) - Math.sin(k * Math.PI) * 50 * s, {i: L.dr.picks[0]}, 1, lerp(.6, 1.15, k), winGlow); }
+  }
+  // the ball being pulled
   let pb = null;
-  if (pull && pull.rt >= P_LAUNCH) {
-    const b = L.bs[pullNum - 1], r = pull.rt;
+  if (pull) {
+    const b = L.bs[pull.num - 1], r = pull.rt, outIdx = outList.length;
     if (b.pk !== pull.k) { b.px = b.x; b.py = b.y; b.pk = pull.k; }
     if (r < P_CUP) {
-      const k = (r - P_LAUNCH) / (P_CUP - P_LAUNCH), top = G.cy - G.R + G.r + 4;
+      const k = r / P_CUP, top = G.cy - G.R + G.r + 4;
       const seg = [[b.px, b.py], [G.cx, top], [G.cx, G.chuteY], [G.cup.x, G.chuteY], [G.cup.x, G.cup.y]];
       const d = seg.slice(1).map((p, i) => Math.hypot(p[0] - seg[i][0], p[1] - seg[i][1])), tot = d.reduce((a, v) => a + v, 0);
       let want = ease(k) * tot, i = 0; while (i < d.length - 1 && want > d[i]) { want -= d[i]; i++; }
       const f = d[i] ? Math.min(1, want / d[i]) : 1;
       pb = {x: lerp(seg[i][0], seg[i + 1][0], f), y: lerp(seg[i][1], seg[i + 1][1], f), sz: 1};
     } else if (r < P_GRAB) pb = {x: G.cup.x, y: G.cup.y, sz: 1};
-    else if (r < P_PLACE) pb = {x: hand.x, y: hand.y - G.r * .6, sz: r < P_UP ? lerp(1, 1.7, ease((r - P_GRAB) / (P_UP - P_GRAB))) : 1.7};
-    else if (r < P_SLOT) { const k = ease((r - P_PLACE) / (P_SLOT - P_PLACE)); pb = {x: lerp(up.x, slotX(pull.k), k), y: lerp(up.y - G.r, G.slotY, k) - Math.sin(k * Math.PI) * 40 * s, sz: lerp(1.7, 1, k)}; }
-    if (pb && r >= P_REVEAL - 200 && r < P_PLACE) { c.beginPath(); c.arc(pb.x, pb.y, G.r * pb.sz + 10 + Math.sin(r / 120) * 3, 0, 7); c.fillStyle = 'rgba(255,230,150,.25)'; c.fill(); }
-    if (pb) ball(pb.x, pb.y, b, 1, pb.sz);
+    else if (r < P_PLACE) pb = {x: hand.x, y: hand.y - G.r * .6, sz: r < P_UP ? lerp(1, 1.9, ease((r - P_GRAB) / (P_UP - P_GRAB))) : 1.9};
+    else if (r < P_SLOT) {
+      const k = ease((r - P_PLACE) / (P_SLOT - P_PLACE)), tx = pull.elim ? slotX(pull.elim - 1) : rackX(outIdx), ty = pull.elim ? G.slotY : G.base + 10 + G.r * .7;
+      pb = {x: lerp(up.x, tx, k), y: lerp(up.y - G.r, ty, k) - Math.sin(k * Math.PI) * 40 * s, sz: lerp(1.9, pull.elim ? 1 : .7, k)};
+    }
+    if (pb && r >= P_REVEAL - 200 && r < P_PLACE) { c.beginPath(); c.arc(pb.x, pb.y, G.r * pb.sz + 10 + Math.sin(r / 120) * 3, 0, 7); c.fillStyle = pull.elim ? 'rgba(236,90,36,.35)' : 'rgba(255,230,150,.25)'; c.fill(); }
+    if (pb && r < P_GRAB) ball(pb.x, pb.y, b, 1, pb.sz);
   }
+  lotHost(c, G, now, talking, hand, pb || (running && t >= sc.mixStart && t < sc.mixEnd ? {x: G.cx, y: G.cy} : null));
+  if (pb && pull.rt >= P_GRAB) ball(pb.x, pb.y, L.bs[pull.num - 1], 1, pb.sz);
 
-  lotHost(c, G, now, talking, hand, pb || (running && t >= L_INTRO && t < L_MIXEND ? {x: G.cx, y: G.cy} : null));
-  if (pb && pull.rt >= P_GRAB && pull.rt < P_PLACE) ball(pb.x, pb.y, L.bs[pullNum - 1], 1, pb.sz);
-
-  // confetti
   for (const p of L.conf) { p.vy += .12; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.a += p.va; c.save(); c.translate(p.x, p.y); c.rotate(p.a); c.fillStyle = p.c; c.fillRect(-4, -2, 8, 4); c.restore(); }
   L.conf = L.conf.filter(p => p.y < G.h + 20);
-
   if (L.round && L.rand && ['live', 'done', 'replay'].includes(L.mode)) {
-    c.fillStyle = 'rgba(200,225,212,.7)'; c.font = '500 12px Barlow,system-ui,sans-serif'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-    c.fillText(`drand round ${L.round} · ${L.rand.slice(0, 10)}…`, 10, G.h - 4);
+    c.fillStyle = 'rgba(200,225,212,.7)'; c.font = '500 12px Barlow,system-ui,sans-serif'; c.textAlign = 'right'; c.textBaseline = 'alphabetic';
+    c.fillText(`drand round ${L.round} · ${L.rand.slice(0, 10)}…`, G.w - 10, G.h - 6);
   }
 }
 function lotConfetti() {
   const G = L.G, cols = ['#ec5a24', '#f6c445', '#ffffff', '#7fd3a8', '#2f6fb5'];
-  for (let k = 0; k < 140; k++) L.conf.push({x: G.w * Math.random(), y: -10 - Math.random() * 60, vx: (Math.random() - .5) * 3, vy: Math.random() * 2 + 1, a: Math.random() * 6, va: (Math.random() - .5) * .3, c: cols[k % cols.length]});
+  for (let k = 0; k < 160; k++) L.conf.push({x: G.w * Math.random(), y: -10 - Math.random() * 60, vx: (Math.random() - .5) * 3, vy: Math.random() * 2 + 1, a: Math.random() * 6, va: (Math.random() - .5) * .3, c: cols[k % cols.length]});
 }
 /* Gus Gridiron: an original cartoon host in a sports-desk blazer */
 function lotHost(c, G, now, talking, hand, look) {
