@@ -1396,7 +1396,7 @@ function renderLottery() {
 }
 function lotInit(el, ids) {
   const balls = LOTTERY.balls;
-  L = {el, ids, balls, n: balls.length, B: balls.reduce((a, b) => a + b, 0), at: lotDrawAt(), ready: true, mode: 'idle', res: null, shown: -1, raf: 0, bs: [], cv: $('#lcv'), conf: [], fired: new Set(), sound: false, said: -1};
+  L = {el, ids, balls, n: balls.length, B: balls.reduce((a, b) => a + b, 0), at: lotDrawAt(), ready: true, mode: 'idle', res: null, shown: -9, raf: 0, bs: [], cv: $('#lcv'), conf: [], fired: new Set(), sound: false, said: -1};
   lotSetupBalls();
   $('#lprac').onclick = lotPractice;
   $('#lsnd').onclick = () => {
@@ -1446,7 +1446,7 @@ async function lotPractice() {
 }
 function lotStart(res, T0, mode) {
   lotSetupBalls(); lotSize();
-  Object.assign(L, {res, T0, mode, shown: -1, sc: lotScript(res)});
+  Object.assign(L, {res, T0, mode, shown: -9, sc: lotScript(res)});
   $('#lbig').textContent = ''; lotResults(-1);
   lotLoop();
 }
@@ -1467,7 +1467,7 @@ async function lotSync() {
         const res = await lotDraw(d.randomness, L.balls);
         L.syncRes = res;
         lotSetupBalls(); lotSize();
-        Object.assign(L, {res, T0: rt + 4000, shown: -1, sc: lotScript(res)});
+        Object.assign(L, {res, T0: rt + 4000, shown: -9, sc: lotScript(res)});
         L.mode = Date.now() > L.T0 + L.sc.end ? 'done' : 'live';
         $('#lbig').textContent = '';
         lotLoop();
@@ -1483,7 +1483,7 @@ function lotCountdown(ms) {
 function lotEmpty() { if (L.shown !== -2) { L.shown = -2; $('#lres').innerHTML = L.ids.map((_, k) => `<li class="lpend"><span class="lpk">#${k + 1}</span><span class="muted">?</span></li>`).join(''); } }
 function lotResults(cnt) {
   if (cnt === L.shown) return;
-  const first = L.shown < 0;
+  const first = L.shown === -9;
   L.shown = cnt;
   const P = lotOdds(L.balls);
   $('#lres').innerHTML = L.ids.map((_, k) => {
@@ -1511,7 +1511,7 @@ function lotLoop() {
 }
 function lotRestore() {
   lotSetupBalls(); lotSize(); $('#lbig').textContent = ''; $('#lbig').classList.remove('pop');
-  if (L.syncRes) Object.assign(L, {res: L.syncRes, T0: L.rt + 4000, mode: 'done', shown: -1, sc: lotScript(L.syncRes)});
+  if (L.syncRes) Object.assign(L, {res: L.syncRes, T0: L.rt + 4000, mode: 'done', shown: -9, sc: lotScript(L.syncRes)});
   else Object.assign(L, {res: null, sc: null, mode: L.at ? 'wait' : 'unset', T0: L.rt ? L.rt + 4000 : 0, shown: -3});
 }
 function lotDoneUI() {
