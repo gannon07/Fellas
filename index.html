@@ -1357,24 +1357,42 @@ async function renderNext() {
   const el = $('#s-next');
   if (!Object.keys(P).length) { el.innerHTML = `<div class="card state"><h3>Player list didn't load</h3><p class="muted">Refresh the page to try again.</p></div>`; return; }
   if (!NXR) { el.innerHTML = `<div class="mlist"><div class="skel"></div><div class="skel"></div></div>`; NXR = await nextModel(); }
-  const {out, y1, y2, live, rounds, lt, pt, rookies} = NXR, ids = teams.map(t => t.rid).sort((a, b) => out[b].ch - out[a].ch || out[b].po - out[a].po);
-  const mx = k => Math.max(...ids.map(r => out[r][k]), .01);
-  const bar = (v, m, txt) => `<div class="meter"><i><b style="width:${Math.round(v / m * 100)}%"></b></i>${txt}</div>`;
+  const {out, y1, y2, live, rounds, lt, pt, rookies} = NXR, all = teams.map(t => t.rid);
+  const ids = all.slice().sort((a, b) => out[b].ch - out[a].ch || out[b].po - out[a].po);
   const odds = p => p >= .995 ? '99%+' : p > 0 && p < .01 ? '<1%' : pct(p);
-  const rd = x => `${x[0]} R${x[1]}`;
-  const moves = o => { const b = [];
-    if (o.gain.length) b.push('Has ' + o.gain.sort((a, c) => a[0] - c[0] || a[1] - c[1]).map(x => `${rd(x)} from ${tn(x[2])}`).join(', '));
-    if (o.lost.length) b.push('Traded ' + o.lost.sort((a, c) => a[0] - c[0] || a[1] - c[1]).map(x => `${rd(x)} to ${tn(x[2])}`).join(', '));
-    return b.join('. '); };
-  const rows = ids.map((r, i) => { const o = out[r];
-    return `<tr><td>${i + 1}</td><td class="tn"><div style="display:flex;gap:10px;align-items:center">${av(T[r])}<div><div class="n">${tn(r)}</div><div class="m">Keepers: ${o.keep.map(id => esc(pname(id))).join(' & ') || 'none'}${lt.includes(r) ? ` · in the ${y1} lottery` : ''}</div>${moves(o) ? `<div class="m small">${moves(o)}</div>` : ''}</div></div></td>
-      <td>${f1(o.kv)}</td><td>${f1(o.dv)}<div class="m small muted">${o.n1} picks</div></td><td class="hm">${f1(o.fv)}<div class="m small muted">${o.n2} picks</div></td>
-      <td>${bar(o.str, mx('str'), f1(o.str))}</td><td>${bar(o.po, 1, odds(o.po))}</td><td>${bar(o.ch, mx('ch'), odds(o.ch))}</td><td class="hm">${f1(o.fin)}</td></tr>`; }).join('');
-  el.innerHTML = `<div class="head"><div><h2>${y1} playoff &amp; title odds</h2><div class="muted small">Way-too-early odds for next season, built from who each team will likely keep and which picks it owns. ${y2} picks count a little too, as trade chips.</div></div></div>
-  ${doneThrough < regEnd ? `<p class="lwarn">The ${esc(league.season)} season isn't over, so keepers and draft order can still change.</p>` : ''}
-  <div class="card scroll"><table class="t"><thead><tr><th>#</th><th>Team</th><th>Keepers</th><th>${y1} picks</th><th class="hm">${y2} picks</th><th>Team strength</th><th>Playoffs</th><th>Title</th><th class="hm">Avg finish</th></tr></thead><tbody>${rows}</tbody></table></div>
-  <p class="note">All values are points per week above a replacement starter. Playoffs = making the top ${pt}. Odds come from ${fInt(NX.N)} simulated ${y1} seasons.</p>
-  <details class="note" style="margin-top:14px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">How these odds are worked out</summary><p><b>Keepers:</b> each team's two most valuable keepers from the Rosters &amp; keepers tab (dynasty trade values blended with this season's production, adjusted for age). <b>${y1} picks:</b> the draft has ${live} real rounds, since rounds ${live + 1} and ${rounds} go to keepers. A pick is worth what the player at that spot would be worth if everyone took the best player left after keepers, trimmed ${Math.round((1 - NX.hit) * 100)}% for misses. Picks follow every trade on Sleeper. The bottom ${lt.length} teams' first-round slots use the lottery odds from the Draft lottery tab, and the other teams pick in reverse order of the ${esc(league.season)} standings, ${(draftInfo?.type || 'snake') !== 'linear' ? 'snaking each round' : 'same order every round'}. <b>${y2} picks:</b> the slot isn't known, so each is worth an average pick in its round, counted at ${Math.round(NX.futW * 100)}%, because it only helps in ${y1} if it's traded for a player. <b>Simulation:</b> each run gives every team a random schedule. Each team's true level is its strength plus a random swing for things no one can see yet (in-season trades, waivers, injuries, breakouts), and each week adds the normal week-to-week swing seen in this league. Then the playoffs are played out. ${rookies ? `<b>Rookies:</b> the ${y1} rookie class is on the board too. Dynasty rookie-pick prices aren't used for them, since a dynasty \"early 1st\" prices a whole career and doesn't mean an early pick in a keeper draft. Instead the model assumes this class does what this year's rookies did in their first season in this league's scoring: the best rookie on the board is worth what the best ${league.season} rookie has scored above a starter-level player, and so on down.` : `<b>Rookies:</b> this season's rookies couldn't be found in the player list, so the ${y1} rookie class isn't on the board and early picks are a little undervalued.`} Treat these as a conversation starter, not a forecast.</p></details>`;
+  const by = k => all.slice().sort((a, b) => out[b][k] - out[a][k]);
+  const rankOf = k => { const o = by(k); return r => o.indexOf(r) + 1; };
+  const rK = rankOf('kv'), rD = rankOf('dv'), rF = rankOf('fv');
+  const mx = k => Math.max(...all.map(r => out[r][k]), .01);
+  const bar = (v, m, txt) => `<div class="meter"><i><b style="width:${Math.round(Math.max(0, v) / m * 100)}%"></b></i>${txt}</div>`;
+  const pickTxt = x => `${x[0]} ${ordn(x[1])}`;
+  const trades = o => [
+    ...o.gain.sort((a, c) => a[0] - c[0] || a[1] - c[1]).map(x => `<span class="tag">+ ${tn(x[2])}'s ${pickTxt(x)}</span>`),
+    ...o.lost.sort((a, c) => a[0] - c[0] || a[1] - c[1]).map(x => `<span class="tag o">− ${pickTxt(x)} to ${tn(x[2])}</span>`)].join(' ');
+  const fav = ids[0], bk = by('kv')[0], bd = by('dv')[0];
+  const card = (k, team, d) => `<div class="card"><div class="k">${k}</div><div class="v" style="font-size:22px">${tn(team)}</div><div class="d">${d}</div></div>`;
+  const main = ids.map((r, i) => { const o = out[r];
+    return `<tr><td>${i + 1}</td><td class="tn"><div style="display:flex;gap:10px;align-items:center">${av(T[r])}<div><div class="n">${tn(r)}</div><div class="m">Keeping ${o.keep.map(id => esc(shortName(id))).join(' & ') || 'nobody yet'}</div></div></div></td>
+      <td>${bar(o.po, 1, odds(o.po))}</td><td>${bar(o.ch, mx('ch'), `<b>${odds(o.ch)}</b>`)}</td></tr>`; }).join('');
+  const behind = ids.map(r => { const o = out[r], tr = trades(o);
+    return `<tr><td class="tn"><div class="n">${tn(r)}</div>${lt.includes(r) ? `<div class="m small muted">In the ${y1} lottery</div>` : ''}${tr ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">${tr}</div>` : ''}</td>
+      <td>${bar(o.kv, mx('kv'), ordn(rK(r)))}</td><td>${bar(o.dv, mx('dv'), ordn(rD(r)))}</td><td class="hm">${bar(o.fv, mx('fv'), ordn(rF(r)))}</td></tr>`; }).join('');
+  el.innerHTML = `<div class="head"><div><h2>Way-too-early ${y1} odds</h2><div class="muted small">Who's set up best for next year, based on who they'll keep and what draft picks they own.</div></div></div>
+  ${doneThrough < regEnd ? `<p class="lwarn">The ${esc(league.season)} season isn't over yet, so these will move.</p>` : ''}
+  <div class="aw" style="margin-bottom:18px">
+    ${card('Title favourite', fav, `${odds(out[fav].ch)} to win it all`)}
+    ${card('Best keepers', bk, out[bk].keep.map(id => esc(shortName(id))).join(' & '))}
+    ${card('Best draft haul', bd, (g => g.length ? 'Has ' + g.map(x => `${tn(x[2])}'s ${ordn(x[1])}`).join(', ') : `Best set of ${y1} picks`)(out[bd].gain.filter(x => x[0] === y1)))}
+  </div>
+  <div class="card scroll"><table class="t"><thead><tr><th>#</th><th>Team</th><th>Make playoffs</th><th>Win title</th></tr></thead><tbody>${main}</tbody></table></div>
+  <h3 style="margin:26px 0 4px">What's behind it</h3>
+  <p class="muted small" style="margin:0 0 10px">Where each team ranks in the league on the three things that drive the odds.</p>
+  <div class="card scroll"><table class="t"><thead><tr><th>Team</th><th>Keepers</th><th>${y1} picks</th><th class="hm">${y2} picks</th></tr></thead><tbody>${behind}</tbody></table></div>
+  <details class="note" style="margin-top:14px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">How it works</summary>
+  <p><b>Keepers.</b> Each team's two best keepers, same as the Rosters &amp; keepers tab.</p>
+  <p><b>${y1} picks.</b> Rounds 1 to ${live} (${live + 1} and ${rounds} are keeper rounds). Better slots are worth more. The bottom ${lt.length} use the lottery odds, everyone else picks in reverse order of the standings. Traded picks follow whoever owns them now. ${rookies ? `Next year's rookies are on the board, valued on what this year's rookies scored in their first season, not on dynasty rookie-pick prices.` : ''}</p>
+  <p><b>${y2} picks.</b> Count for a little, since they can be traded for help.</p>
+  <p><b>The odds.</b> We play out ${fInt(NX.N)} versions of next season with random schedules, injuries and luck, top ${pt} make the playoffs, then play the bracket. Take them as bragging rights, not a forecast.</p></details>`;
 }
 
 /* ---------- draft lottery ---------- */
