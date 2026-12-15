@@ -84,6 +84,9 @@ section[hidden]{display:none}
 .mu{padding:0;overflow:hidden}
 .mu>button{display:block;width:100%;border:0;background:none;text-align:left;padding:14px 16px}
 .mu>button:hover{background:#fafbf9}
+.mlbl{font-family:var(--cond);font-weight:700;font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--turf2);margin-bottom:6px}
+.mu.cons .mlbl{color:var(--muted)}
+.mbye{padding:12px 16px;font-size:15px;color:var(--muted)}.mbye b{color:var(--ink)}
 .row{display:flex;align-items:center;gap:12px;padding:4px 0}
 .row .who{flex:1;display:flex;align-items:center;gap:10px;min-width:0}
 .who .n{font-weight:600;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -282,6 +285,138 @@ table.t{width:100%;border-collapse:collapse;font-size:15px}
 @keyframes sk{to{background-position:-200% 0}}
 .note{font-size:13px;color:var(--muted);margin-top:10px}
 footer{border-top:1px solid var(--line);padding:22px 0 40px;font-size:13px;color:var(--muted)}
+/* ---------- Fellas Wrapped ---------- */
+.wl{position:relative;overflow:hidden;border-radius:16px;background:var(--turf);color:#f3f7f4;padding:clamp(28px,5vw,56px) clamp(20px,4vw,48px)}
+.wl::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),rgba(255,255,255,.06) calc(10% - 2px) 10%);pointer-events:none}
+.wl>*{position:relative}
+.wl .yr{font-family:var(--cond);font-weight:700;font-size:clamp(84px,17vw,190px);line-height:.82;color:#ffd166;letter-spacing:-.01em;animation:wSlam .9s var(--ease) both}
+.wl .yr span{display:block;color:#f3f7f4;font-size:.42em;line-height:1}
+.wl p{max-width:48ch;color:#cfe3d7;font-size:17px;margin:16px 0 22px}
+.wl .go{background:#ec5a24;color:#fff;border:0;border-radius:10px;padding:14px 22px;min-height:52px;font-family:var(--cond);font-weight:700;font-size:22px;letter-spacing:.02em;transition:transform 160ms var(--ease),background 160ms ease}
+.wl .go:hover{background:#d44c19}.wl .go:active{transform:scale(.97)}
+.wl .ring{position:absolute;border-radius:50%;border:2px solid rgba(255,209,102,.25);animation:wDrift 14s ease-in-out infinite alternate}
+.wteams{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-top:14px}
+.wteams button{display:flex;align-items:center;gap:12px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:64px;transition:border-color 160ms ease,transform 160ms var(--ease)}
+.wteams button:hover{border-color:var(--turf2)}.wteams button:active{transform:scale(.98)}
+.wteams b{display:block;font-family:var(--cond);font-size:19px;line-height:1.1}.wteams span.m{font-size:13px;color:var(--muted)}
+
+.wr{position:fixed;inset:0;z-index:100;background:#071610;display:grid;place-items:center}
+.wr[hidden]{display:none}
+.wrf{position:relative;width:min(100vw,calc(100dvh * .5625));height:100dvh;overflow:hidden;background:var(--sbg);color:var(--sfg);transition:background .5s ease,color .5s ease;--sbg:#0e4a34;--sfg:#f3f7f4;--sac:#ffd166;--smu:rgba(243,247,244,.72)}
+@media(min-width:700px){.wrf{height:min(94dvh,900px);width:calc(min(94dvh,900px) * .5625);border-radius:20px;box-shadow:0 30px 80px rgba(0,0,0,.5)}}
+.wrf.turf{--sbg:#0e4a34;--sfg:#f3f7f4;--sac:#ffd166;--smu:rgba(243,247,244,.74)}
+.wrf.orange{--sbg:#ec5a24;--sfg:#fffaf5;--sac:#14201a;--smu:rgba(255,250,245,.85)}
+.wrf.paper{--sbg:#f4f5f2;--sfg:#14201a;--sac:#ec5a24;--smu:#4b5a52}
+.wrf.gold{--sbg:#ffd166;--sfg:#14201a;--sac:#0e4a34;--smu:rgba(20,32,26,.75)}
+.wrf.ink{--sbg:#14201a;--sfg:#f3f7f4;--sac:#ec5a24;--smu:rgba(243,247,244,.7)}
+.wrf.green{--sbg:#7fd3a8;--sfg:#0b2a1e;--sac:#0e4a34;--smu:rgba(11,42,30,.78)}
+.wrbars{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:4px;z-index:5}
+.wrbars i{flex:1;height:3px;border-radius:2px;background:color-mix(in srgb,var(--sfg) 28%,transparent);overflow:hidden}
+.wrbars i b{display:block;height:100%;width:0;background:var(--sfg)}
+.wrtop{position:absolute;top:18px;left:12px;right:6px;display:flex;align-items:center;gap:4px;z-index:6;font-size:13px;color:var(--smu)}
+.wrtop span{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wrtop button{width:44px;height:44px;border:0;background:none;color:var(--sfg);border-radius:8px;display:grid;place-items:center}
+.wrtop button:hover{background:color-mix(in srgb,var(--sfg) 12%,transparent)}
+.wrnav{position:absolute;top:64px;bottom:0;border:0;background:none;z-index:3;padding:0;cursor:pointer}
+.wrnav.p{left:0;width:30%}.wrnav.n{right:0;width:70%}
+.wrnav:focus-visible{outline-offset:-4px}
+.wrst{position:absolute;inset:0;padding:78px 26px 34px;display:flex;flex-direction:column;justify-content:center;gap:10px;pointer-events:none}
+.wrst .on{pointer-events:auto;position:relative;z-index:4}
+.wbg{position:absolute;inset:0;overflow:hidden;z-index:-1;pointer-events:none}
+.wbg i{position:absolute;display:block;border-radius:50%;background:color-mix(in srgb,var(--sac) 16%,transparent);animation:wDrift 11s ease-in-out infinite alternate}
+.wbg i:nth-child(2){border-radius:0;background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--sfg) 9%,transparent) 0 3px,transparent 3px 26px);animation-duration:16s;animation-name:wSlide}
+.wbg i:nth-child(3){background:none;border:3px solid color-mix(in srgb,var(--sac) 30%,transparent);animation-duration:9s}
+@keyframes wDrift{from{transform:translate(0,0) scale(1)}to{transform:translate(30px,-40px) scale(1.12)}}
+@keyframes wSlide{from{transform:translateX(-40px) rotate(-8deg)}to{transform:translateX(40px) rotate(-8deg)}}
+.wkk{font-weight:600;font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--sac)}
+.wh{font-family:var(--cond);font-weight:700;font-size:clamp(34px,9.5vw,52px);line-height:.98;text-wrap:balance}
+.wh.s{font-size:clamp(28px,7.5vw,40px)}
+.wbig{font-family:var(--cond);font-weight:700;font-size:clamp(84px,26vw,150px);line-height:.85;color:var(--sac);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.wbig.m{font-size:clamp(60px,18vw,104px)}
+.wsub{font-size:17px;line-height:1.45;color:var(--smu);text-wrap:pretty}
+.wsub b{color:var(--sfg)}
+.wq{font-size:19px;line-height:1.4;font-weight:600;text-wrap:pretty}
+.a{animation:wUp .75s var(--ease) both;animation-delay:var(--d,0s)}
+.a.sl{animation-name:wSlam;animation-duration:.85s}
+.a.pp{animation-name:wPop;animation-duration:.7s}
+.a.lt{animation-name:wLeft}.a.rt{animation-name:wRight}
+.a.fd{animation-name:wFade;animation-duration:1.2s}
+@keyframes wUp{from{opacity:0;transform:translateY(30px)}}
+@keyframes wSlam{from{opacity:0;transform:scale(2.3);filter:blur(10px)}}
+@keyframes wPop{0%{opacity:0;transform:scale(.3)}70%{transform:scale(1.08)}}
+@keyframes wLeft{from{opacity:0;transform:translateX(-70px)}}
+@keyframes wRight{from{opacity:0;transform:translateX(70px)}}
+@keyframes wFade{from{opacity:0}}
+@keyframes wGrow{from{width:0}}
+@keyframes wDraw{from{stroke-dashoffset:1}}
+@keyframes wDot{from{opacity:0;transform:scale(0)}}
+.wav .av{width:120px;height:120px;font-size:40px;background:color-mix(in srgb,var(--sac) 30%,transparent);color:var(--sfg);box-shadow:0 0 0 6px color-mix(in srgb,var(--sac) 40%,transparent)}
+.wav.sm .av{width:64px;height:64px;font-size:22px;box-shadow:0 0 0 4px color-mix(in srgb,var(--sac) 40%,transparent)}
+.wbars{display:flex;flex-direction:column;gap:9px;margin-top:6px}
+.wbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:end;font-size:15px}
+.wbar .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wbar .v{font-family:var(--cond);font-weight:700;font-size:19px;font-variant-numeric:tabular-nums}
+.wbar .tr{grid-column:1/-1;height:12px;border-radius:3px;background:color-mix(in srgb,var(--sfg) 12%,transparent);overflow:hidden}
+.wbar .tr i{display:block;height:100%;width:var(--w);background:var(--sac);border-radius:3px;animation:wGrow 1.1s var(--ease) both;animation-delay:var(--d,0s)}
+.wgrid{display:grid;grid-template-columns:1fr 1fr;gap:18px 14px;margin-top:8px}
+.wgrid .n{font-family:var(--cond);font-weight:700;font-size:clamp(40px,12vw,60px);line-height:.9;color:var(--sac);font-variant-numeric:tabular-nums}
+.wgrid .l{font-size:14px;color:var(--smu);margin-top:4px;line-height:1.3}
+.wchart{width:100%;height:auto;overflow:visible;margin-top:4px}
+.wchart .draw{stroke-dasharray:1;animation:wDraw 2.4s cubic-bezier(.45,0,.2,1) both;animation-delay:var(--d,.4s)}
+.wchart .dt{transform-box:fill-box;transform-origin:center;animation:wDot .4s var(--ease) both}
+.wchart text{fill:var(--smu);font:600 12px Barlow,system-ui,sans-serif}
+.wrace{position:relative;margin-top:8px}
+.wrace .rw{position:absolute;left:0;right:0;height:9%;display:flex;align-items:center;gap:8px;transition:transform .5s var(--ease)}
+.wrace .rk{width:20px;font-family:var(--cond);font-weight:700;font-size:17px;color:var(--smu);text-align:right;flex:none}
+.wrace .bt{position:relative;height:78%;flex:1}
+.wrace .bt i{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--sfg) 16%,transparent);border-radius:4px;transition:width .5s var(--ease),background .5s}
+.wrace .rw.in .bt i{background:var(--sac)}
+.wrace .bt span{position:absolute;left:8px;top:50%;transform:translateY(-50%);font-weight:600;font-size:14px;white-space:nowrap;max-width:calc(100% - 60px);overflow:hidden;text-overflow:ellipsis;z-index:1}
+.wrace .rw.in .bt span{color:var(--sbg)}
+.wrace .bt em{position:absolute;right:6px;top:50%;transform:translateY(-50%);font-style:normal;font-family:var(--cond);font-weight:700;font-size:16px;z-index:1}
+.wweek{font-family:var(--cond);font-weight:700;font-size:28px;color:var(--sac);white-space:nowrap}
+.wsplit{display:grid;grid-template-rows:1fr 1fr;gap:14px;flex:1;max-height:600px}
+.wsplit>div{border-radius:14px;padding:18px;display:flex;flex-direction:column;justify-content:center;gap:4px}
+.wsplit>div:first-child{background:var(--sac);color:var(--sbg)}
+.wsplit>div:last-child{background:color-mix(in srgb,var(--sfg) 10%,transparent)}
+.wsplit .n{font-family:var(--cond);font-weight:700;font-size:clamp(54px,16vw,80px);line-height:.9;font-variant-numeric:tabular-nums}
+.wdiv{display:flex;flex-direction:column;gap:7px;margin-top:6px}
+.wdiv .r{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;font-size:13px;position:relative}
+.wdiv .r>span{grid-column:1/-1;font-weight:600;font-size:14px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wdiv .r i{height:12px;border-radius:3px;animation:wGrow 1s var(--ease) both;animation-delay:var(--d)}
+.wdiv .neg{justify-self:end;background:color-mix(in srgb,var(--sfg) 55%,transparent)}
+.wdiv .pos{justify-self:start;background:var(--sac)}
+.wdiv .ax{position:absolute;left:50%;top:18px;bottom:-2px;width:2px;background:var(--sfg);opacity:.5}
+.wgauge{width:min(300px,82%);margin:4px auto 0;display:block;overflow:visible}
+.wgauge .nd{transform-origin:150px 150px;transition:transform 2.2s cubic-bezier(.3,1.6,.5,1)}
+.wgauge text{fill:var(--smu);font:600 13px Barlow,system-ui,sans-serif}
+.wslot{height:2.1em;overflow:hidden;font-family:var(--cond);font-weight:700;font-size:clamp(36px,10vw,54px);line-height:1;color:var(--sac)}
+.wslot>div{transition:transform 3.2s cubic-bezier(.15,.85,.25,1)}
+.wslot>div>div{height:2.1em;display:flex;align-items:center;text-wrap:balance}
+.wfire{display:flex;flex-direction:column;gap:14px}
+.wfire>div{border-left:4px solid var(--sac);padding:2px 0 2px 12px}
+.wfire .t{font-size:13px;letter-spacing:.07em;text-transform:uppercase;font-weight:600;color:var(--smu)}
+.wfire .w{font-family:var(--cond);font-weight:700;font-size:26px;line-height:1.05}
+.wfire .x{font-size:14px;color:var(--smu)}
+.wtick{overflow:hidden;white-space:nowrap;font-family:var(--cond);font-weight:700;font-size:22px;color:var(--smu);margin:0 -26px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+.wtick div{display:inline-block;animation:wTick 18s linear infinite}
+@keyframes wTick{to{transform:translateX(-50%)}}
+.wbtn{background:var(--sac);color:var(--sbg);border:0;border-radius:10px;padding:12px 16px;min-height:48px;font-family:var(--cond);font-weight:700;font-size:20px;transition:transform 160ms var(--ease)}
+.wbtn:active{transform:scale(.97)}
+.wbtn.o{background:none;color:var(--sfg);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--sfg) 40%,transparent)}
+.wpick{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:46dvh;overflow:auto}
+.wpick button{display:flex;align-items:center;gap:8px;text-align:left;background:color-mix(in srgb,var(--sfg) 10%,transparent);border:0;border-radius:10px;padding:8px;min-height:52px;font-weight:600;font-size:14px;line-height:1.15}
+.wpick button:hover{background:color-mix(in srgb,var(--sfg) 18%,transparent)}
+.wcard{background:var(--sfg);color:var(--sbg);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.wcard .hd{display:flex;align-items:center;gap:12px}
+.wcard .hd b{font-family:var(--cond);font-size:26px;line-height:1}
+.wcard .hd span{font-size:13px;opacity:.7}
+.wcard .g{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.wcard .g div{font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.7}
+.wcard .g b{display:block;font-family:var(--cond);font-size:24px;letter-spacing:0;text-transform:none;opacity:1;line-height:1.05;color:var(--sbg)}
+.wcard .ar{font-family:var(--cond);font-weight:700;font-size:30px;color:#ec5a24;line-height:1}
+.wconf{position:absolute;inset:0;pointer-events:none;z-index:2}
+
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:0s!important}}
 @media(max-width:600px){.hm{display:none}.meter i{display:none}table.t{font-size:14px}.t th,.t td{padding:9px 6px}}
 </style>
@@ -298,6 +433,7 @@ footer{border-top:1px solid var(--line);padding:22px 0 40px;font-size:13px;color
 </header>
 <nav class="tabs" aria-label="Sections"><div class="wrap" role="tablist">
   <button class="tab" role="tab" data-t="matchups">Matchups</button>
+  <button class="tab" role="tab" data-t="wrapped">Wrapped</button>
   <button class="tab" role="tab" data-t="paper">Front page</button>
   <button class="tab" role="tab" data-t="standings">Standings &amp; playoff odds</button>
   <button class="tab" role="tab" data-t="playoffs">Playoffs</button>
@@ -312,6 +448,7 @@ footer{border-top:1px solid var(--line);padding:22px 0 40px;font-size:13px;color
 </div></nav>
 <main><div class="wrap">
   <section id="s-matchups"><div class="mlist"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></section>
+  <section id="s-wrapped" hidden></section>
   <section id="s-paper" hidden></section>
   <section id="s-standings" hidden></section>
   <section id="s-playoffs" hidden></section>
@@ -378,10 +515,31 @@ function optimal(m) {
 }
 const benchOf = m => (m.players || []).filter(id => !(m.starters || []).includes(id));
 function gamesOf(w) {
+  if (w > regEnd) return bracketGames(w);
   const by = {};
   for (const m of (W[w] || [])) { if (m.matchup_id == null) continue; (by[m.matchup_id] ??= []).push(m); }
   return Object.values(by).filter(g => g.length === 2);
 }
+/* playoff weeks: Sleeper keeps handing out regular-season matchup_ids, so the real games come from its brackets */
+let BR = null, LB = null;
+const loadBrackets = () => Promise.all([get(`/league/${LEAGUE_ID}/winners_bracket`).catch(() => BR), get(`/league/${LEAGUE_ID}/losers_bracket`).catch(() => LB)]).then(([a, b]) => { BR = a || BR; LB = b || LB; });
+function bracketGames(w) {
+  const by = Object.fromEntries((W[w] || []).map(m => [m.roster_id, m])), out = [];
+  for (const [kind, B] of [['w', BR], ['l', LB]]) for (const n of B || []) {
+    if (!roundWeeks(n.r).includes(w) || typeof n.t1 !== 'number' || typeof n.t2 !== 'number' || !by[n.t1] || !by[n.t2]) continue;
+    const g = [by[n.t1], by[n.t2]]; g.po = {kind, r: n.r, p: n.p || 0, m: n.m}; out.push(g);
+  }
+  const rank = g => (g.po.kind === 'w' ? 0 : 100) + (g.po.p === 1 ? 0 : g.po.p ? 10 + g.po.p : 1) + g.po.m / 100;
+  return out.sort((x, y) => rank(x) - rank(y));
+}
+function poByes(w) { // winners-bracket teams sitting out the round this week
+  const r = [1, 2, 3, 4, 5, 6].find(x => roundWeeks(x).includes(w)); if (!r || !BR) return [];
+  const playing = new Set(BR.filter(n => n.r === r).flatMap(n => [n.t1, n.t2]));
+  return [...new Set(BR.filter(n => n.r === r + 1 && (!n.p || n.p === 1)).flatMap(n => [n.t1, n.t2]))].filter(t => typeof t === 'number' && !playing.has(t));
+}
+const poLabel = g => { const o = g?.po; if (!o) return '';
+  if (o.kind === 'w') return o.p === 1 ? 'Championship' : o.p ? ordn(o.p) + ' place game' : roundName(o.r).replace(/s$/, '');
+  return o.p === 1 ? 'Consolation final' : o.p ? 'Consolation placement game' : 'Consolation, round ' + o.r; };
 const weekHasPoints = w => (W[w] || []).some(m => pts(m) > 0);
 
 /* ---------- teams ---------- */
@@ -549,6 +707,7 @@ async function boot() {
     const wk = Array.from({length: Math.max(regEnd, cur)}, (_, i) => i + 1);
     const res = await Promise.all(wk.map(w => get(`/league/${LEAGUE_ID}/matchups/${w}`).catch(() => [])));
     wk.forEach((w, i) => W[w] = res[i] || []);
+    if (seasonOver || cur > regEnd) await loadBrackets();
     if (!seasonOver) { const pw = []; for (let w = cur; w <= Math.max(lastWeek, cur); w++) pw.push(w); const pr = await Promise.allSettled(pw.map(loadProj)); projOK = pr.some(x => x.status === 'fulfilled'); }
     if (!seasonOver && cur > 1 && !weekHasPoints(doneThrough)) {} // keep as is; Sleeper week already advanced
     S = seasonStats(doneThrough);
@@ -577,7 +736,9 @@ function renderAll() { renderHero(); renderMatchups(); renderStandings(); render
 
 /* ---------- hero scoreboard ---------- */
 function marquee(w) {
-  const gs = gamesOf(w); if (!gs.length) return null;
+  let gs = gamesOf(w); if (!gs.length) return null;
+  const main = gs.filter(g => g.po?.kind === 'w' && (!g.po.p || g.po.p === 1)); if (main.length) gs = main;
+  if (gs[0].po && !weekHasPoints(w)) return gs[0];
   if (weekHasPoints(w)) return gs.slice().sort((x, y) => Math.abs(pts(x[0]) - pts(x[1])) - Math.abs(pts(y[0]) - pts(y[1])))[0];
   const rank = Object.fromEntries(order(S).map((r, i) => [r, i]));
   return gs.slice().sort((x, y) => (rank[x[0].roster_id] + rank[x[1].roster_id]) - (rank[y[0].roster_id] + rank[y[1].roster_id]))[0];
@@ -588,7 +749,7 @@ function renderHero() {
   if (!g) { $('#hero').innerHTML = `<div class="state" style="color:#d5e6dc">No matchups scheduled this week.</div>`; return; }
   const [a, b] = g, live = weekHasPoints(cur), A = T[a.roster_id], B = T[b.roster_id];
   const wp = winProb(a.roster_id, b.roster_id, cur);
-  const lab = live ? (seasonOver || cur <= doneThrough ? 'Final · closest game of the week' : 'Closest game right now') : 'Game of the week · two of the top teams';
+  const lab = g.po ? `Playoffs · ${poLabel(g)}${live ? (seasonOver || cur <= doneThrough ? ' · Final' : ' · Live') : ''}` : live ? (seasonOver || cur <= doneThrough ? 'Final · closest game of the week' : 'Closest game right now') : 'Game of the week · two of the top teams';
   $('#hero').innerHTML = `<div class="lab"><span>Week ${cur} · ${lab}</span><span>${live ? 'Margin ' + f2(Math.abs(pts(a) - pts(b))) : 'Pre-game odds'}</span></div>
   <div class="sb">
     <div class="tm">${av(A, 1)}<div><div class="nm">${esc(A?.name)}</div><div class="rec">${esc(A?.mgr)} · ${recStr(a.roster_id)}</div></div></div>
@@ -618,14 +779,15 @@ function renderMatchups() {
   const final = seasonOver || w <= doneThrough;
   let list;
   if (!gs.length) list = `<div class="card state"><h3>No head-to-head games this week</h3><p class="muted">${w > regEnd ? 'Playoff games show here once the bracket sets the matchups.' : 'Pick another week above.'}</p></div>`;
-  else list = gs.map(([a, b]) => {
-    const pa = pts(a), pb = pts(b), key = w + ':' + a.matchup_id, isOpen = open.has(key);
+  else list = gs.map(g => { const [a, b] = g;
+    const pa = pts(a), pb = pts(b), key = w + ':' + a.roster_id + '-' + b.roster_id, isOpen = open.has(key);
     const wp = winProb(a.roster_id, b.roster_id, w);
     const row = (m, p, q, prob) => `<div class="row ${live && p > q ? 'w' : live && p < q && final ? 'l' : ''}"><div class="who">${av(T[m.roster_id])}<div><div class="n">${tn(m.roster_id)}</div><div class="m">${esc(T[m.roster_id]?.mgr)} · ${recStr(m.roster_id)}</div></div></div><div class="sc">${live ? f2(p) : pct(prob)}</div></div>`;
     const share = live ? pa / ((pa + pb) || 1) : wp;
     const foot = live ? `<span>${final ? 'Final' : 'In progress'} · margin ${f2(Math.abs(pa - pb))}</span><span>Bench: ${f2(benchPts(a))} / ${f2(benchPts(b))}</span>` : (() => { const A = teamDist(a.roster_id, w), B = teamDist(b.roster_id, w); return A.proj != null && B.proj != null ? `<span>Pre-game win odds</span><span>Projected ${f1(A.proj)} vs ${f1(B.proj)}</span>` : `<span>Pre-game win odds</span><span>Avg ${f1(A.mean)} vs ${f1(B.mean)}</span>`; })();
-    return `<article class="card mu"><button type="button" data-open="${esc(key)}" aria-expanded="${isOpen}">${row(a, pa, pb, wp)}${row(b, pb, pa, 1 - wp)}<div class="split"><b style="width:${share * 100}%"></b></div><div class="mfoot">${foot}<span>${isOpen ? 'Hide lineups' : 'Show lineups'}</span></div></button>${isOpen ? `<div class="detail">${lineup(a, w)}${lineup(b, w)}</div>` : ''}</article>`;
+    return `<article class="card mu${g.po && g.po.kind !== 'w' ? ' cons' : ''}"><button type="button" data-open="${esc(key)}" aria-expanded="${isOpen}">${g.po ? `<div class="mlbl">${poLabel(g)}</div>` : ''}${row(a, pa, pb, wp)}${row(b, pb, pa, 1 - wp)}<div class="split"><b style="width:${share * 100}%"></b></div><div class="mfoot">${foot}<span>${isOpen ? 'Hide lineups' : 'Show lineups'}</span></div></button>${isOpen ? `<div class="detail">${lineup(a, w)}${lineup(b, w)}</div>` : ''}</article>`;
   }).join('');
+  if (w > regEnd && gs.length) { const by = poByes(w); if (by.length) list += `<div class="card mbye"><b>Bye this week:</b> ${by.map(tn).join(', ')}. Straight to the next round.</div>`; }
   $('#s-matchups').innerHTML = `<div class="head"><div><h2>Week ${w} matchups</h2><div class="muted small">${w > regEnd ? 'Playoffs' : 'Regular season'}${w === cur && !seasonOver ? ' · this week' : ''}. Tap a game for full lineups.</div></div></div>
   <div class="weeks" role="group" aria-label="Choose week">${weekBtns(w, 'mw', Math.max(cur, Math.min(lastWeek, Math.max(...Object.keys(W).map(Number)))))}</div>
   <div class="grid2" style="margin-top:16px"><div class="mlist">${list}</div><aside class="card side"><h3>Talking points</h3><ul class="facts">${tidbits().map(t => `<li>${t}</li>`).join('') || '<li>Talking points show up once week 1 is in the books.</li>'}</ul></aside></div>`;
@@ -2078,7 +2240,7 @@ function lotHost(c, G, now, talking, hand, look) {
    A week in progress: each starter's projection counts in full before kickoff, half while his game is on
    (Sleeper gives no game clock) and not at all once it's over. Title odds: 10,000 runs of any regular-season
    weeks left plus the whole bracket. */
-let BR = null, SCHED = null, schedP = null, poCache = null;
+let SCHED = null, schedP = null, poCache = null;
 const poR = () => Math.max(1, Math.ceil(Math.log2(league.settings.playoff_teams || 6)));
 function roundWeeks(r) {
   const ps = regEnd + 1, t = league.settings.playoff_round_type, R = poR();
@@ -2189,7 +2351,7 @@ async function renderPlayoffs() {
   const pre = !seasonOver && cur <= regEnd;
   if (!pre && !BR) el.innerHTML = `<div class="mlist"><div class="skel"></div><div class="skel"></div></div>`;
   await ensureSched();
-  if (!pre && !BR) BR = await get(`/league/${LEAGUE_ID}/winners_bracket`).catch(() => []);
+  if (!pre && !BR) { await loadBrackets(); BR ??= []; }
   const ord0 = order(S), seedOf = Object.fromEntries(ord0.map((r, i) => [r, i + 1]));
   const nodes = pre ? stdNodes() : brNodes(seedOf);
   if (!nodes.length) { el.innerHTML = `<div class="card state"><h3>No bracket yet</h3><p class="muted">Sleeper hasn't set the playoff bracket.</p></div>`; return; }
@@ -2257,6 +2419,380 @@ async function renderPlayoffs() {
   <div class="card scroll"><table class="t"><thead><tr><th>#</th><th>Team</th>${pre ? '<th>Playoffs</th>' : ''}${rcols.map(r => `<th class="hm">${rh(r)}</th>`).join('')}<th>Champion</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td>${i + 1}</td><td class="tn"><div style="display:flex;gap:10px;align-items:center">${av(T[r])}<div><div class="n">${tn(r)}</div><div class="m">${seedOf[r] ? 'Seed ' + seedOf[r] + ' today · ' : ''}${recStr(r)}</div></div></div></td>${pre ? `<td>${fmtP(O[r].po)}</td>` : ''}${rcols.map(c => `<td class="hm">${fmtP(O[r].reach[c])}</td>`).join('')}<td><div class="meter"><i><b style="width:${O[r].reach[R + 1] / topP * 100}%"></b></i>${fmtP(O[r].reach[R + 1])}</div></td></tr>`).join('')}</tbody></table></div>
   <p class="note">Each team's expected score is ${projOK ? `${Math.round(PROJ_W * 100)}% Sleeper's player projections for that week (current roster, this league's scoring) and ${Math.round((1 - PROJ_W) * 100)}% its season average` : 'its season average'}, with a random swing sized to how much it has varied. During a live week, a starter whose game is on counts half his projection still to come, since Sleeper doesn't give the game clock.${pre ? ' Bracket follows the standard fixed format (no reseeding).' : ''}</p>`}`;
 }
+
+/* ---------- Fellas Wrapped ----------
+   A story player: full-screen animated scenes, tap right for next, left for back, hold to pause.
+   League story first, then any team's personal story. Built from the live data, so it keeps updating through the playoffs. */
+const wPick = (arr, seed) => { let h = 0; for (const c of String(seed)) h = (h * 31 + c.charCodeAt(0)) | 0; return arr[Math.abs(h) % arr.length]; };
+const wN = (v, dp = 0) => `<span class="wc" data-to="${v}" data-dp="${dp}">${(+v).toFixed(dp)}</span>`;
+const wName = rid => esc(T[rid]?.name || 'Team ' + rid);
+const wMgr = rid => esc(T[rid]?.mgr || '');
+async function wrapData() {
+  try { await ensureHistory(); } catch (e) { console.error(e); }
+  let G = null; try { G = gradeTrades(); } catch (e) { G = null; }
+  const ids = teams.map(t => t.rid), ord = order(S), place = Object.fromEntries(ord.map((r, i) => [r, i + 1]));
+  const pt = league.settings.playoff_teams || 6, regDone = Math.min(doneThrough, regEnd);
+  const top = Math.min(Math.max(doneThrough, cur), lastWeek), games = [];
+  for (let w = 1; w <= top; w++) for (const g of gamesOf(w)) if (pts(g[0]) + pts(g[1]) > 0) games.push({w, a: g[0], b: g[1], po: g.po, fin: seasonOver || w <= doneThrough});
+  const fg = games.filter(g => g.fin);
+  const ent = fg.flatMap(g => [{w: g.w, m: g.a, o: g.b, po: g.po}, {w: g.w, m: g.b, o: g.a, po: g.po}]);
+  const star = m => (m.starters || []).map((id, i) => ({id, v: m.starters_points?.[i] || 0})).filter(p => p.id && p.id !== '0').sort((a, b) => b.v - a.v)[0];
+  const hasP = Object.keys(P).length > 0;
+  /* standings after every regular-season week, for the race and each team's journey */
+  const SS = {}; for (let w = 1; w <= regDone; w++) SS[w] = seasonStats(w);
+  const RK = {}; for (let w = 1; w <= regDone; w++) RK[w] = Object.fromEntries(order(SS[w]).map((r, i) => [r, i + 1]));
+  const L = {ids, ord, place, pt, regDone, games, fg, ent};
+  L.total = ent.reduce((a, e) => a + pts(e.m), 0);
+  L.avg = ent.length ? L.total / ent.length : 0;
+  const byPts = ent.slice().sort((a, b) => pts(b.m) - pts(a.m));
+  L.hi = byPts[0]; L.lo = byPts[byPts.length - 1];
+  const mg = fg.map(g => ({...g, d: Math.abs(pts(g.a) - pts(g.b)), W: pts(g.a) >= pts(g.b) ? g.a : g.b, Lz: pts(g.a) >= pts(g.b) ? g.b : g.a})).sort((x, y) => y.d - x.d);
+  L.blow = mg[0]; L.close = mg[mg.length - 1];
+  L.left = hasP ? ent.reduce((a, e) => a + optimal(e.m) - pts(e.m), 0) : 0;
+  L.blunder = hasP ? ent.map(e => ({...e, v: optimal(e.m) - pts(e.m)})).sort((a, b) => b.v - a.v)[0] : null;
+  const pl = {}; for (const e of ent) (e.m.starters || []).forEach((id, i) => { if (!id || id === '0') return; const q = pl[id] ??= {id, v: 0, by: {}}; const v = e.m.starters_points?.[i] || 0; q.v += v; q.by[e.m.roster_id] = (q.by[e.m.roster_id] || 0) + v; });
+  L.players = Object.values(pl).sort((a, b) => b.v - a.v).slice(0, 5).map(q => ({...q, rid: +Object.entries(q.by).sort((a, b) => b[1] - a[1])[0][0]}));
+  L.SS = SS; L.RK = RK;
+  /* moves */
+  const tx = (txCache || []).filter(t => !t.leg || t.leg <= lastWeek);
+  L.trades = tx.filter(t => t.type === 'trade').length; L.adds = tx.filter(t => t.type !== 'trade').reduce((a, t) => a + Object.keys(t.adds || {}).length, 0);
+  const moves = Object.fromEntries(ids.map(r => [r, 0])); for (const t of tx) for (const r of t.roster_ids || []) if (moves[r] != null) moves[r]++;
+  const pick = {}; for (const t of tx) { if (t.type === 'trade' || !t.adds) continue; for (const [pid, rid] of Object.entries(t.adds)) { let v = 0; for (let w = t.leg || 1; w <= Math.min(doneThrough, lastWeek); w++) { const m = (W[w] || []).find(x => x.roster_id === rid); const i = (m?.starters || []).indexOf(pid); if (i >= 0) v += m.starters_points?.[i] || 0; } if (!pick[rid] || v > pick[rid].v) pick[rid] = {pid, v, w: t.leg, bid: t.settings?.waiver_bid || 0}; } }
+  L.bigBid = tx.filter(t => t.settings?.waiver_bid).sort((a, b) => b.settings.waiver_bid - a.settings.waiver_bid)[0] || null;
+  L.mostMoves = ids.slice().sort((a, b) => moves[b] - moves[a])[0];
+  const CR = curRidByOwner(), gl = G ? G.list.filter(g => g.season === league.season) : [];
+  L.fleece = gl.filter(g => g.win && CR[g.win] != null).sort((a, b) => b.gap - a.gap)[0] || null;
+  if (L.fleece) { L.fleece.wr = CR[L.fleece.win]; L.fleece.lr = CR[L.fleece.sides.find(s => s.owner !== L.fleece.win)?.owner]; }
+  /* playoffs */
+  const fin = (BR || []).find(n => n.p === 1);
+  L.champ = fin?.w ?? null;
+  const status = r => {
+    if (!seasonOver && cur <= regEnd) return place[r] <= pt ? {k: 'in'} : {k: 'outside'};
+    if (fin?.w === r) return {k: 'champ'};
+    if (fin?.l === r) return {k: 'runner'};
+    const lost = (BR || []).find(n => (!n.p || n.p === 1) && n.l === r);
+    if (lost) return {k: 'out', r: lost.r};
+    if ((BR || []).some(n => n.t1 === r || n.t2 === r)) return {k: 'alive'};
+    if ((LB || []).some(n => n.t1 === r || n.t2 === r)) return {k: 'cons'};
+    return {k: 'missed'};
+  };
+  L.alive = ids.filter(r => ['alive', 'champ', 'in'].includes(status(r).k)).sort((a, b) => place[a] - place[b]);
+  /* per team */
+  const TM = {};
+  for (const r of ids) {
+    const s = S[r], mine = ent.filter(e => e.m.roster_id === r).sort((a, b) => a.w - b.w);
+    const sc = mine.slice().sort((a, b) => pts(b.m) - pts(a.m));
+    const best = sc[0], worst = sc[sc.length - 1];
+    const tp = {}; for (const e of mine) (e.m.starters || []).forEach((id, i) => { if (id && id !== '0') tp[id] = (tp[id] || 0) + (e.m.starters_points?.[i] || 0); });
+    const top5 = Object.entries(tp).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const opt = mine.reduce((a, e) => a + optimal(e.m), 0), act = mine.reduce((a, e) => a + pts(e.m), 0);
+    const bl = hasP ? mine.map(e => ({...e, v: optimal(e.m) - pts(e.m)})).sort((a, b) => b.v - a.v)[0] : null;
+    let benchStar = null; if (bl) { const bn = benchOf(bl.m).map(id => ({id, v: bl.m.players_points?.[id] || 0})).sort((a, b) => b.v - a.v)[0]; benchStar = bn; }
+    const h2h = {}; for (const e of mine) { const o = e.o.roster_id, q = h2h[o] ??= {o, w: 0, l: 0, d: 0, n: 0}; const d = pts(e.m) - pts(e.o); q.n++; q.d += d; d > 0 ? q.w++ : d < 0 ? q.l++ : 0; }
+    const hl = Object.values(h2h);
+    const nemesis = hl.slice().sort((a, b) => (b.l - b.w) - (a.l - a.w) || a.d - b.d)[0];
+    const victim = hl.slice().sort((a, b) => (b.w - b.l) - (a.w - a.l) || b.d - a.d)[0];
+    const cl = mine.filter(e => Math.abs(pts(e.m) - pts(e.o)) < 10), cw = cl.filter(e => pts(e.m) > pts(e.o)).length;
+    const worstLoss = mine.filter(e => pts(e.m) < pts(e.o)).sort((a, b) => (pts(b.o) - pts(b.m)) - (pts(a.o) - pts(a.m)))[0];
+    const toughest = mine.filter(e => pts(e.m) < pts(e.o)).sort((a, b) => pts(b.m) - pts(a.m))[0];
+    const myTr = gl.filter(g => g.sides.some(x => CR[x.owner] === r));
+    const trW = myTr.filter(g => CR[g.win] === r).length, trL = myTr.filter(g => g.win && CR[g.win] !== r).length;
+    const rankPath = []; for (let w = 1; w <= regDone; w++) rankPath.push(RK[w][r]);
+    TM[r] = {r, s, mine, best, worst, top5, opt, act, eff: opt ? act / opt : 0, left: opt - act, bl, benchStar, nemesis, victim, close: [cw, cl.length - cw], worstLoss, toughest,
+      moves: moves[r], faabUsed: T[r].r.settings?.waiver_budget_used || 0, pickup: pick[r] || null, trades: myTr.length, trW, trL, rankPath, st: status(r), seed: place[r],
+      expW: s.apPct * s.g, starBest: best ? star(best.m) : null, starWorst: worst ? star(worst.m) : null};
+  }
+  const rk = (k, dir = -1) => { const o = ids.slice().sort((a, b) => dir * (TM[a][k] - TM[b][k])); return Object.fromEntries(o.map((r, i) => [r, i + 1])); };
+  L.rEff = rk('eff'); L.rLeft = rk('left'); L.rMoves = rk('moves');
+  L.rPF = Object.fromEntries(ids.slice().sort((a, b) => S[b].pf - S[a].pf).map((r, i) => [r, i + 1]));
+  L.rPA = Object.fromEntries(ids.slice().sort((a, b) => S[b].pa - S[a].pa).map((r, i) => [r, i + 1]));
+  L.rSd = Object.fromEntries(ids.slice().sort((a, b) => S[b].sd - S[a].sd).map((r, i) => [r, i + 1]));
+  L.rLuck = Object.fromEntries(ids.slice().sort((a, b) => S[b].luck - S[a].luck).map((r, i) => [r, i + 1]));
+  L.mostClose = ids.slice().sort((a, b) => TM[b].close[1] - TM[a].close[1])[0];
+  /* archetype: the most extreme trait wins */
+  const n = ids.length;
+  for (const r of ids) {
+    const t = TM[r], c = [];
+    if (t.st.k === 'champ') c.push([99, 'The Champ', 'Rings talk. Everyone else can read the banner.']);
+    if (S[r].luck >= 1) c.push([40 + S[r].luck * 10, 'The Lucky Bastard', `Won ${f1(S[r].luck)} more games than your scoring earned. Buy a lottery ticket. Actually, don't, you used it all up.`]);
+    if (S[r].luck <= -1) c.push([40 - S[r].luck * 10, 'The Universe\'s Punching Bag', `Lost ${f1(-S[r].luck)} more games than your scoring deserved. The schedule makers owe you an apology.`]);
+    if (L.rPF[r] === 1) c.push([45, 'The Points Machine', 'Most points in the league. Whatever happened in the standings, nobody put up more.']);
+    if (L.rMoves[r] === 1 && t.moves > 0) c.push([38, 'The Waiver Wire Addict', `${t.moves} moves. Refreshing Sleeper at 3 a.m. is a lifestyle, not a strategy.`]);
+    if (L.rSd[r] === 1) c.push([36, 'The Boom-or-Bust Merchant', 'The widest swings in the league. Every week was a coin flip with your name on it.']);
+    if (L.rEff[r] === n && hasP) c.push([37, 'The Bench Hoarder', `Left ${f1(t.left)} points on the bench. The bench was your best team.`]);
+    if (L.rEff[r] === 1 && hasP) c.push([34, 'The Lineup Savant', `Started the right guys ${pct(t.eff)} of the time. Best set-and-forget in the league.`]);
+    if (place[r] === n) c.push([42, 'The Lottery Ticket', 'Dead last. The good news: the draft lottery balls are already warming up.']);
+    if (t.trades >= 2 && t.trW > t.trL) c.push([33, 'The Shark', `${t.trades} trades, and you won more than you lost. Lock your doors when he texts.`]);
+    if (t.trades >= 2 && t.trL > t.trW) c.push([33, 'The Easy Mark', `${t.trades} trades and you lost more than you won. The group chat has your number.`]);
+    if (place[r] <= 3) c.push([28, 'The Contender', 'A top-three regular season. Respect, reluctantly given.']);
+    c.push([10, place[r] <= pt ? 'The Grinder' : 'The Also-Ran', place[r] <= pt ? 'No flash, just enough wins to get in. Grind on.' : 'Showed up, set lineups, missed the dance. Next year, right?']);
+    c.sort((a, b) => b[0] - a[0]); t.arch = c[0]; t.archAll = [...new Set(['The Champ', 'The Lucky Bastard', 'The Bench Hoarder', 'The Points Machine', 'The Waiver Wire Addict', 'The Shark', 'The Lottery Ticket', 'The Boom-or-Bust Merchant', 'The Grinder'])];
+  }
+  L.TM = TM;
+  return L;
+}
+
+/* ---------- scene helpers ---------- */
+function wLine(vals, {inv = false, ref = null, lo = null, hi = null, labels = true, d = .4} = {}) {
+  const Wd = 320, H = 170, n = vals.length; if (!n) return '';
+  const all = vals.concat(ref || []).filter(v => v != null);
+  let mn = lo ?? Math.min(...all), mx = hi ?? Math.max(...all); if (mx === mn) { mx += 1; mn -= 1; }
+  const x = i => n === 1 ? Wd / 2 : 10 + i * (Wd - 20) / (n - 1), y = v => { const t = (v - mn) / (mx - mn); return 14 + (inv ? t : 1 - t) * (H - 28); };
+  const path = a => a.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('');
+  const bi = vals.indexOf(inv ? Math.min(...vals) : Math.max(...vals)), wi = vals.indexOf(inv ? Math.max(...vals) : Math.min(...vals));
+  return `<svg class="wchart" viewBox="0 0 ${Wd} ${H + 18}" aria-hidden="true">
+    ${ref ? `<path d="${path(ref)}" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="2" stroke-dasharray="4 5"/>` : ''}
+    <path class="draw" pathLength="1" style="--d:${d}s" d="${path(vals)}" fill="none" stroke="var(--sac)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    ${vals.map((v, i) => `<circle class="dt" style="animation-delay:${(d + 2.4 * i / Math.max(1, n - 1)).toFixed(2)}s" cx="${x(i)}" cy="${y(v)}" r="${i === bi || i === wi ? 6 : 3.5}" fill="${i === bi ? 'var(--sac)' : 'var(--sfg)'}"/>`).join('')}
+    ${labels ? `<text x="${x(0)}" y="${H + 16}">Wk 1</text><text x="${x(n - 1)}" y="${H + 16}" text-anchor="end">Wk ${n}</text>` : ''}
+  </svg>`;
+}
+const wBars = (rows, mx) => `<div class="wbars">${rows.map(([nm, v, lab], i) => `<div class="wbar a" style="--d:${(.5 + i * .18).toFixed(2)}s"><span class="nm">${nm}</span><span class="v">${lab ?? f1(v)}</span><span class="tr"><i style="--w:${Math.max(3, v / (mx || 1) * 100)}%;--d:${(.6 + i * .18).toFixed(2)}s"></i></span></div>`).join('')}</div>`;
+const wBg = k => { const p = [[[-60, -40, 260], [-30, 55, 400], [55, 60, 220]], [[50, -50, 320], [-40, 20, 380], [-30, 70, 180]], [[60, 40, 300], [-50, -30, 360], [20, -20, 140]]][k % 3];
+  return `<div class="wbg"><i style="left:${p[0][0]}%;top:${p[0][1]}%;width:${p[0][2]}px;height:${p[0][2]}px"></i><i style="left:${p[1][0]}%;top:${p[1][1]}%;width:180%;height:${p[1][2]}px"></i><i style="left:${p[2][0]}%;top:${p[2][1]}%;width:${p[2][2]}px;height:${p[2][2]}px"></i></div>`; };
+const wPlayer = id => `${esc(pname(id))}${ppos(id) ? ` <span style="opacity:.7;font-weight:500">${esc(ppos(id))}</span>` : ''}`;
+
+function wLeague(L) {
+  const sc = [], yr = esc(league.season), lname = esc(league.name?.trim() || 'The Fellas');
+  const nW = L.fg.length ? Math.max(...L.fg.map(g => g.w)) : 0;
+  sc.push({bg: 'turf', dur: 6500, h: `<div class="wkk a">${lname}</div>
+    <div class="wbig a sl" style="--d:.3s;font-size:clamp(110px,34vw,190px)">${yr}</div>
+    <div class="wh a sl" style="--d:.9s">Wrapped</div>
+    <p class="wq a" style="--d:1.6s">${nW} weeks. ${L.ids.length} guys. One group chat that will never fully recover.</p>
+    <div class="wtick a fd" style="--d:2.2s"><div>${[0, 1].map(() => L.ord.map(r => wName(r)).join(' · ') + ' · ').join('')}</div></div>`});
+  sc.push({bg: 'paper', dur: 7500, h: `<div class="wkk a">The season by the numbers</div>
+    <div class="wgrid">
+      <div class="a pp" style="--d:.3s"><div class="n">${wN(L.total)}</div><div class="l">points scored, all of it argued about</div></div>
+      <div class="a pp" style="--d:.7s"><div class="n">${wN(L.fg.length)}</div><div class="l">games played</div></div>
+      <div class="a pp" style="--d:1.1s"><div class="n">${wN(L.trades)}</div><div class="l">trades made</div></div>
+      <div class="a pp" style="--d:1.5s"><div class="n">${wN(L.adds)}</div><div class="l">players picked up off waivers</div></div>
+    </div>
+    <p class="wsub a" style="--d:2.4s">The average team put up <b>${f1(L.avg)}</b> a week. Remember that number. Some of you are about to be compared to it.</p>`});
+  if (L.regDone > 1) sc.push({bg: 'ink', dur: 4000 + L.regDone * 520, race: true, h: `<div class="wkk a">The race, week by week</div>
+    <div style="display:flex;justify-content:space-between;align-items:baseline"><div class="wh s a" style="--d:.2s">How the standings moved</div><div class="wweek" id="wrwk">Wk 1</div></div>
+    <div class="wrace" id="wrace" style="height:min(52dvh,440px)">${L.ids.map(r => `<div class="rw" data-r="${r}" style="height:${(100 / (L.ids.length * 1.1)).toFixed(2)}%"><span class="rk"></span><div class="bt"><i></i><span>${wName(r)}</span><em></em></div></div>`).join('')}</div>
+    <p class="wsub a" style="--d:.6s;font-size:14px">Bar length is wins. Coloured bars are in a playoff spot.</p>`,
+    go(el) { const rows = [...el.querySelectorAll('.rw')], wkEl = el.querySelector('#wrwk'), mxW = Math.max(1, ...L.ids.map(r => L.SS[L.regDone][r].w + L.SS[L.regDone][r].t / 2));
+      const step = w => { const st = L.SS[w], rk = L.RK[w]; wkEl.textContent = 'Wk ' + w;
+        rows.forEach(e => { const r = +e.dataset.r, k = rk[r], s = st[r]; e.style.transform = `translateY(${(k - 1) * 100 * 1.1}%)`; e.querySelector('.rk').textContent = k; e.classList.toggle('in', k <= L.pt);
+          e.querySelector('i').style.width = Math.max(8, (s.w + s.t / 2) / mxW * 100) + '%'; e.querySelector('em').textContent = `${s.w}-${s.l}${s.t ? '-' + s.t : ''}`; }); };
+      step(1); let w = 1; const red = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (red) { step(L.regDone); return; }
+      const id = setInterval(() => { if (wrPaused) return; w++; if (w > L.regDone) return clearInterval(id); step(w); }, 520); return () => clearInterval(id); }});
+  if (L.hi) { const s0 = (L.hi.m.starters || []).map((id, i) => ({id, v: L.hi.m.starters_points?.[i] || 0})).sort((a, b) => b.v - a.v)[0];
+    sc.push({bg: 'orange', dur: 7000, h: `<div class="wkk a">Highest score of the year</div>
+    <div class="wbig a sl" style="--d:.3s">${wN(pts(L.hi.m), 2)}</div>
+    <div class="wh a" style="--d:1s">${wName(L.hi.m.roster_id)}</div>
+    <p class="wsub a" style="--d:1.6s">Week ${L.hi.w}, against ${wName(L.hi.o.roster_id)}, who put up ${f2(pts(L.hi.o))} and could only watch.${s0 && s0.v > 0 ? ` <b>${esc(pname(s0.id))}</b> did ${f1(s0.v)} of the damage.` : ''}</p>`}); }
+  if (L.lo) sc.push({bg: 'paper', dur: 6500, h: `<div class="wkk a">And the lowest</div>
+    <div class="wbig a sl" style="--d:.3s">${wN(pts(L.lo.m), 2)}</div>
+    <div class="wh a" style="--d:1s">${wName(L.lo.m.roster_id)}</div>
+    <p class="wsub a" style="--d:1.6s">Week ${L.lo.w}. ${wPick(['Somewhere, a kicker on waivers is laughing.', 'We are not going to talk about it. Except right now, in front of everyone.', 'Set a lineup? Allegedly.'], L.lo.m.roster_id + ':' + L.lo.w)} ${pts(L.lo.m) < pts(L.lo.o) ? `${wName(L.lo.o.roster_id)} said thank you.` : `And somehow won. ${wName(L.lo.o.roster_id)} should log off.`}</p>`});
+  if (L.blow && L.close) sc.push({bg: 'turf', dur: 8000, h: `<div class="wkk a">Two kinds of pain</div>
+    <div class="wsplit">
+      <div class="a lt" style="--d:.3s"><div class="wkk" style="color:inherit;opacity:.8">Biggest blowout · Wk ${L.blow.w}</div><div class="n">+${wN(L.blow.d, 1)}</div><div><b>${wName(L.blow.W.roster_id)}</b> buried ${wName(L.blow.Lz.roster_id)}, ${f2(pts(L.blow.W))} to ${f2(pts(L.blow.Lz))}.</div></div>
+      <div class="a rt" style="--d:1.3s"><div class="wkk">Closest game · Wk ${L.close.w}</div><div class="n" style="color:var(--sac)">${wN(L.close.d, 2)}</div><div><b>${wName(L.close.W.roster_id)}</b> got past ${wName(L.close.Lz.roster_id)} by a fingernail.</div></div>
+    </div>`});
+  if (L.players.length) sc.push({bg: 'gold', dur: 8000, h: `<div class="wkk a">The league's top players</div>
+    <div class="wh a sl" style="--d:.2s">${esc(pname(L.players[0].id))}</div>
+    <p class="wsub a" style="--d:.7s"><b>${f1(L.players[0].v)}</b> points while in a starting lineup, mostly for ${wName(L.players[0].rid)}.</p>
+    ${wBars(L.players.map(q => [`${esc(pname(q.id))} <span style="opacity:.65;font-weight:500">· ${wName(q.rid)}</span>`, q.v]), L.players[0].v)}`});
+  if (L.blunder && L.blunder.v > 0) sc.push({bg: 'ink', dur: 7500, h: `<div class="wkk a">Points left on benches, league-wide</div>
+    <div class="wbig a sl" style="--d:.3s">${wN(L.left)}</div>
+    <p class="wq a" style="--d:1.1s">That's about ${Math.round(L.left / Math.max(1, L.avg))} full games of points sitting there doing nothing.</p>
+    <p class="wsub a" style="--d:1.8s">Worst single lineup: <b>${wName(L.blunder.m.roster_id)}</b> in week ${L.blunder.w}, leaving <b>${f1(L.blunder.v)}</b> on the pine${pts(L.blunder.m) < pts(L.blunder.o) && L.blunder.v > pts(L.blunder.o) - pts(L.blunder.m) ? ', in a game they lost by less than that' : ''}.</p>`});
+  if (L.regDone > 2) { const lk = L.ids.slice().sort((a, b) => S[b].luck - S[a].luck), mx = Math.max(.5, ...lk.map(r => Math.abs(S[r].luck)));
+    sc.push({bg: 'green', dur: 8500, h: `<div class="wkk a">Luck</div>
+    <div class="wh s a" style="--d:.2s">Wins you got vs. wins you earned</div>
+    <div class="wdiv">${lk.map((r, i) => { const v = S[r].luck, w = Math.abs(v) / mx * 100; return `<div class="r a" style="--d:${(.4 + i * .12).toFixed(2)}s"><span>${wName(r)} <span style="opacity:.7">${v >= 0 ? '+' : ''}${f1(v)}</span></span><i class="neg" style="width:${v < 0 ? w : 0}%;--d:${(.6 + i * .12).toFixed(2)}s"></i><i class="pos" style="width:${v > 0 ? w : 0}%;--d:${(.6 + i * .12).toFixed(2)}s"></i><b class="ax"></b></div>`; }).join('')}</div>
+    <p class="wsub a" style="--d:2.2s"><b>${wName(lk[0])}</b> won ${f1(S[lk[0]].luck)} more than their points deserved. <b>${wName(lk[lk.length - 1])}</b> got robbed of ${f1(-S[lk[lk.length - 1]].luck)}.</p>`}); }
+  sc.push({bg: 'orange', dur: 8000, h: `<div class="wkk a">The trade desk</div>
+    <div class="wbig m a sl" style="--d:.3s">${wN(L.trades)} trade${L.trades === 1 ? '' : 's'}</div>
+    ${L.fleece ? `<p class="wq a" style="--d:1.1s">Biggest fleecing: <b>${wName(L.fleece.wr)}</b> over ${L.fleece.lr != null ? wName(L.fleece.lr) : 'a former member'}, by ${L.fleece.gap.toFixed(2)} wins of value. ${wPick(['Check your phone before you accept anything from him.', 'Some call it a trade. Others call it a robbery with paperwork.'], L.fleece.wr)}</p>` : `<p class="wq a" style="--d:1.1s">${L.trades ? 'No trade has a clear winner yet. Give it time, the grades move as the players play.' : 'Nobody pulled the trigger. Ten guys, zero guts.'}</p>`}
+    <p class="wsub a" style="--d:1.9s">Busiest GM: <b>${wName(L.mostMoves)}</b> with ${L.TM[L.mostMoves].moves} moves.${L.bigBid ? ` Biggest FAAB splash: $${esc(L.bigBid.settings.waiver_bid)} by ${wName(L.bigBid.roster_ids?.[0])} on ${esc(Object.keys(L.bigBid.adds || {}).map(pname).join(', '))}.` : ''}</p>`});
+  const sup = [];
+  const cons = L.ids.slice().sort((a, b) => S[a].sd - S[b].sd)[0], boom = L.ids.slice().sort((a, b) => S[b].sd - S[a].sd)[0], hell = L.ids.slice().sort((a, b) => S[b].pa - S[a].pa)[0];
+  sup.push(['Mr. Reliable', wName(cons), `Steadiest scorer, ±${f1(S[cons].sd)} a week`]);
+  sup.push(['Boom or bust', wName(boom), `Swung ±${f1(S[boom].sd)} a week`]);
+  sup.push(['Schedule from hell', wName(hell), `Faced ${f1(S[hell].pa)} points, most in the league`]);
+  if (L.TM[L.mostClose].close[1]) sup.push(['Heartbreak kid', wName(L.mostClose), `${L.TM[L.mostClose].close[1]} losses by under 10`]);
+  const ws = L.ids.slice().sort((a, b) => (L.TM[b].starBest?.v || 0) - (L.TM[a].starBest?.v || 0))[0];
+  if (L.TM[ws].starBest) sup.push(['One-man show', wName(ws), `${esc(pname(L.TM[ws].starBest.id))} dropped ${f1(L.TM[ws].starBest.v)} in week ${L.TM[ws].best.w}`]);
+  sc.push({bg: 'paper', dur: 9000, h: `<div class="wkk a">Superlatives</div><div class="wfire">${sup.map((x, i) => `<div class="a lt" style="--d:${(.3 + i * .9).toFixed(1)}s"><div class="t">${x[0]}</div><div class="w">${x[1]}</div><div class="x">${x[2]}</div></div>`).join('')}</div>`});
+  if (L.champ != null) sc.push({bg: 'gold', dur: 9000, conf: true, h: `<div class="wkk a">${yr} champion</div><div class="wav a pp" style="--d:.3s">${av(T[L.champ], 1)}</div><div class="wh a sl" style="--d:1s">${wName(L.champ)}</div><p class="wq a" style="--d:1.8s">Bow down. The rest of you have eight months to come up with excuses.</p>`});
+  else if (!seasonOver && cur > regEnd) { const rn = (BR || []).filter(n => (!n.p || n.p === 1) && roundWeeks(n.r).includes(cur));
+    sc.push({bg: 'turf', dur: 8500, h: `<div class="wkk a">Still standing</div><div class="wh a sl" style="--d:.2s">${L.alive.length} teams can still win it all</div>
+    <div class="wbars">${L.alive.map((r, i) => `<div class="a lt" style="--d:${(.7 + i * .25).toFixed(2)}s;display:flex;align-items:center;gap:12px"><span class="wav sm">${av(T[r])}</span><div><b style="font-family:var(--cond);font-size:24px;line-height:1">${wName(r)}</b><div class="wsub" style="font-size:14px">Seed ${L.place[r]}${rn.some(n => n.t1 === r || n.t2 === r) ? ' · playing this week' : ' · on a bye'}</div></div></div>`).join('')}</div>
+    <p class="wsub a" style="--d:${(1 + L.alive.length * .25).toFixed(1)}s">This page updates as games finish. The champion's slide is waiting.</p>`}); }
+  else if (!seasonOver) sc.push({bg: 'turf', dur: 7000, h: `<div class="wkk a">The playoff picture</div><div class="wh a sl" style="--d:.2s">If it ended today</div>${wBars(L.ord.slice(0, L.pt).map(r => [wName(r), S[r].w + S[r].t / 2, recStr(r)]), S[L.ord[0]].w + S[L.ord[0]].t / 2)}`});
+  sc.push({bg: 'ink', dur: 60000, end: true, h: `<div class="wkk a">That's the league</div><div class="wh a sl" style="--d:.2s">Now it gets personal.</div><p class="wsub a" style="--d:.7s">Pick a team. Every one of you has some explaining to do.</p>
+    <div class="wpick on a" style="--d:1s">${L.ord.map(r => `<button type="button" data-wrt="${r}">${av(T[r])}<span>${wName(r)}</span></button>`).join('')}</div>`});
+  return sc;
+}
+
+function wTeam(L, r) {
+  const t = L.TM[r], s = S[r], nm = wName(r), n = L.ids.length, sc = [], P5 = L.place[r];
+  const sd = k => r + ':' + k;
+  sc.push({bg: 'turf', dur: 6000, h: `<div class="wav a pp" style="--d:.2s">${av(T[r], 1)}</div><div class="wkk a" style="--d:.8s">${esc(league.season)} Wrapped</div><div class="wh a sl" style="--d:1s">${nm}</div><p class="wq a" style="--d:1.7s">${wMgr(r)}, we watched every week. Let's talk about what you did.</p>`});
+  const placeLine = P5 === 1 ? 'Top of the table. Insufferable, but earned.' : P5 <= L.pt ? wPick(['In the dance. Barely counts as a compliment, but it counts.', 'Playoff team. The bar was low and you cleared it.'], sd('p')) : P5 === n ? 'Dead last. The draft lottery thanks you for your service.' : wPick(['Not a playoff team. Not the worst. Just... there.', 'Missed the playoffs. The group chat noticed.'], sd('p'));
+  sc.push({bg: 'paper', dur: 7000, h: `<div class="wkk a">Regular season</div>
+    <div class="wbig a sl" style="--d:.3s">${wN(s.w)}<span style="opacity:.35">–</span>${wN(s.l)}${s.t ? `<span style="opacity:.35">–</span>${wN(s.t)}` : ''}</div>
+    <div class="wh a" style="--d:1.1s">Finished ${ordn(P5)} of ${n}</div><p class="wq a" style="--d:1.7s">${placeLine}</p>`});
+  if (t.rankPath.length > 2) { const pk = Math.min(...t.rankPath), lw = Math.max(...t.rankPath);
+    sc.push({bg: 'ink', dur: 7500, h: `<div class="wkk a">Your ride through the standings</div>
+    <div class="wh s a" style="--d:.2s">Peaked at ${ordn(pk)}${pk === lw ? '. Never moved.' : `, bottomed out at ${ordn(lw)}`}</div>
+    ${wLine(t.rankPath, {inv: true, lo: 1, hi: n, d: .6})}
+    <p class="wsub a" style="--d:2.8s">Week ${t.rankPath.indexOf(pk) + 1} was the high point. ${t.rankPath[t.rankPath.length - 1] > pk ? 'It was all downhill from there.' : 'You stayed up there.'}</p>`}); }
+  const wv = t.mine.map(e => pts(e.m)), avgW = t.mine.map(e => { const g = L.ent.filter(x => x.w === e.w); return g.reduce((a, x) => a + pts(x.m), 0) / g.length; });
+  sc.push({bg: 'orange', dur: 8000, h: `<div class="wkk a">Points scored</div>
+    <div class="wbig m a sl" style="--d:.3s">${wN(s.pf, 1)}</div>
+    <div class="wh s a" style="--d:.9s">${ordn(L.rPF[r])} in the league · ${f1(s.avg)} a week</div>
+    ${wLine(wv, {ref: avgW, d: 1.2})}
+    <p class="wsub a" style="--d:3.4s">Dashed line is the league average that week. ${s.avg >= L.avg ? 'You lived above it.' : 'You lived below it. Mostly.'}</p>`});
+  if (t.best) sc.push({bg: 'gold', dur: 7000, h: `<div class="wkk a">Your best week</div><div class="wbig a sl" style="--d:.3s">${wN(pts(t.best.m), 2)}</div>
+    <div class="wh s a" style="--d:1s">Week ${t.best.w} vs ${wName(t.best.o.roster_id)}</div>
+    <p class="wq a" style="--d:1.6s">${t.starBest && t.starBest.v > 0 ? `<b>${esc(pname(t.starBest.id))}</b> went for ${f1(t.starBest.v)}. ` : ''}${pts(t.best.m) > pts(t.best.o) ? 'Never in doubt.' : `And you still lost. ${wName(t.best.o.roster_id)} put up ${f2(pts(t.best.o))}. Brutal.`}</p>`});
+  if (t.worst && t.worst !== t.best) sc.push({bg: 'paper', dur: 7000, h: `<div class="wkk a">Your worst week</div><div class="wbig a sl" style="--d:.3s">${wN(pts(t.worst.m), 2)}</div>
+    <div class="wh s a" style="--d:1s">Week ${t.worst.w} vs ${wName(t.worst.o.roster_id)}</div>
+    <p class="wq a" style="--d:1.6s">${pts(t.worst.m) > pts(t.worst.o) ? `Somehow a win. ${wName(t.worst.o.roster_id)} was even worse, and that's the only reason we're laughing at them instead.` : wPick(['We checked. You did set a lineup. That makes it worse.', 'A forgettable afternoon that we will never let you forget.', 'Your best player that week was the bye.'], sd('w'))}</p>`});
+  if (t.top5.length) sc.push({bg: 'turf', dur: 8000, h: `<div class="wkk a">Your top players</div><div class="wh a sl" style="--d:.2s">${esc(pname(t.top5[0][0]))}</div>
+    <p class="wsub a" style="--d:.7s">Carried you for <b>${f1(t.top5[0][1])}</b> points, ${pct(t.top5[0][1] / Math.max(1, t.act))} of everything you scored.</p>
+    ${wBars(t.top5.map(([id, v]) => [wPlayer(id), v]), t.top5[0][1])}`});
+  if (t.bl) sc.push({bg: 'ink', dur: 8000, h: `<div class="wkk a">The bench</div>
+    <div class="wbig m a sl" style="--d:.3s">${wN(t.left, 1)}</div>
+    <div class="wh s a" style="--d:.9s">points you left on it · ${ordn(L.rLeft[r])} most</div>
+    <p class="wsub a" style="--d:1.5s">Lineup accuracy <b>${pct(t.eff)}</b>, ${ordn(L.rEff[r])} best in the league.</p>
+    ${t.bl.v > 1 ? `<p class="wq a" style="--d:2.2s">Week ${t.bl.w} was the crime scene: ${f1(t.bl.v)} points on the bench${t.benchStar && t.benchStar.v > 0 ? `, led by <b>${esc(pname(t.benchStar.id))}</b> with ${f1(t.benchStar.v)}` : ''}.${pts(t.bl.m) < pts(t.bl.o) && t.bl.v > pts(t.bl.o) - pts(t.bl.m) ? ' You lost that game. Sit with that.' : ''}</p>` : ''}`});
+  if (s.g > 2) { const lk = s.luck, ang = Math.max(-80, Math.min(80, lk * 32));
+    sc.push({bg: 'green', dur: 7500, h: `<div class="wkk a">The luck meter</div>
+    <svg class="wgauge a fd" style="--d:.2s" viewBox="0 0 300 175" aria-hidden="true"><path d="M20 150A130 130 0 0 1 280 150" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="22"/><path d="M20 150A130 130 0 0 1 150 20" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="22" pathLength="1" stroke-dasharray=".5 1"/><path d="M150 20A130 130 0 0 1 280 150" fill="none" stroke="var(--sac)" stroke-width="22"/><g class="nd" style="transform:rotate(-80deg)"><path d="M146 150L150 40L154 150Z" fill="currentColor"/></g><circle cx="150" cy="150" r="11" fill="currentColor"/><text x="20" y="172">Robbed</text><text x="280" y="172" text-anchor="end">Blessed</text></svg>
+    <div class="wh a" style="--d:1.2s;text-align:center">${lk >= 0 ? '+' : ''}${f1(lk)} wins</div>
+    <p class="wq a" style="--d:2.4s">Your points were worth a ${f1(t.expW)}-${f1(s.g - t.expW)} record. You went ${s.w}-${s.l}${s.t ? '-' + s.t : ''}. ${lk >= 1 ? 'Thank the schedule makers. Personally.' : lk <= -1 ? 'You were robbed. It is not your fault. Mostly.' : 'Pretty much what you deserved.'}</p>`,
+    go(el) { const nd = el.querySelector('.nd'); requestAnimationFrame(() => setTimeout(() => nd.style.transform = `rotate(${ang}deg)`, 400)); }}); }
+  if (t.close[0] + t.close[1]) sc.push({bg: 'orange', dur: 6500, h: `<div class="wkk a">Games decided by under 10</div>
+    <div class="wbig a sl" style="--d:.3s">${wN(t.close[0])}<span style="opacity:.4">–</span>${wN(t.close[1])}</div>
+    <p class="wq a" style="--d:1.2s">${t.close[0] > t.close[1] ? 'Ice in the veins. Or dumb luck. We will never know.' : t.close[0] < t.close[1] ? 'Choked when it mattered. The tight ones did not love you back.' : 'Even split in the nail-biters. Boring, but fair.'}</p>
+    ${t.toughest ? `<p class="wsub a" style="--d:2s">Toughest loss: ${f2(pts(t.toughest.m))} in week ${t.toughest.w}, and ${wName(t.toughest.o.roster_id)} still had more.</p>` : ''}`});
+  if (t.nemesis && t.victim) sc.push({bg: 'paper', dur: 7500, h: `<div class="wkk a">Rivals</div>
+    <div class="wsplit">
+      <div class="a lt" style="--d:.3s"><div class="wkk" style="color:inherit;opacity:.8">Your nemesis</div><div style="display:flex;align-items:center;gap:10px"><span class="wav sm">${av(T[t.nemesis.o])}</span><b style="font-family:var(--cond);font-size:28px;line-height:1">${wName(t.nemesis.o)}</b></div><div>${t.nemesis.w}-${t.nemesis.l} against them this year, ${t.nemesis.d >= 0 ? '+' : ''}${f1(t.nemesis.d)} on points.</div></div>
+      <div class="a rt" style="--d:1.2s"><div class="wkk">Your punching bag</div><div style="display:flex;align-items:center;gap:10px"><span class="wav sm">${av(T[t.victim.o])}</span><b style="font-family:var(--cond);font-size:28px;line-height:1">${wName(t.victim.o)}</b></div><div>${t.victim.w}-${t.victim.l}, ${t.victim.d >= 0 ? '+' : ''}${f1(t.victim.d)} on points. Remind them.</div></div>
+    </div>`});
+  sc.push({bg: 'gold', dur: 7500, h: `<div class="wkk a">Front office</div>
+    <div class="wgrid">
+      <div class="a pp" style="--d:.3s"><div class="n">${wN(t.moves)}</div><div class="l">moves, ${ordn(L.rMoves[r])} most</div></div>
+      <div class="a pp" style="--d:.7s"><div class="n">${wN(t.trades)}</div><div class="l">trades${t.trades ? `, won ${t.trW}, lost ${t.trL}` : ''}</div></div>
+      ${league.settings.waiver_budget ? `<div class="a pp" style="--d:1.1s"><div class="n">$${wN(t.faabUsed)}</div><div class="l">FAAB spent of $${league.settings.waiver_budget}</div></div>` : ''}
+    </div>
+    ${t.pickup && t.pickup.v > 0 ? `<p class="wq a" style="--d:1.7s">Best pickup: <b>${esc(pname(t.pickup.pid))}</b>, ${f1(t.pickup.v)} points as a starter after you grabbed him in week ${t.pickup.w}${t.pickup.bid ? ` for $${t.pickup.bid}` : ''}.</p>` : `<p class="wq a" style="--d:1.7s">${t.moves ? 'None of your pickups did much. The waiver wire is a cruel place.' : 'Not one move all year. Set it and forget it, apparently.'}</p>`}`});
+  const k = t.st.k;
+  const stTxt = {champ: ['Champion', `${esc(league.season)} champion. Everyone else is reading this with a straight face, but they're hurting.`], runner: ['Runner-up', 'So close. Second place is the first loser, according to everyone in this chat.'], out: ['Knocked out', `Seed ${t.seed}, bounced in the ${roundName(t.st.r || 1).replace(/s$/, '').toLowerCase()}. The playoffs are a different sport.`], alive: ['Still alive', `Seed ${t.seed} and still in it. The title is right there.`], cons: ['Consolation bracket', 'Playing for pride. And to avoid whatever the last-place punishment is.'], missed: ['Missed the playoffs', 'Your playoff run was watching other people\'s playoff runs.'], in: ['In a playoff spot', `Holding seed ${t.seed} right now. Don't blow it.`], outside: ['On the outside', 'Outside the playoff line for now. Scoreboard watching starts today.']}[k];
+  sc.push({bg: k === 'champ' ? 'gold' : 'turf', dur: 7000, conf: k === 'champ', h: `<div class="wkk a">The postseason</div><div class="wh a sl" style="--d:.3s;font-size:clamp(44px,13vw,70px)">${stTxt[0]}</div><p class="wq a" style="--d:1.1s">${stTxt[1]}</p>`});
+  const names = t.archAll.filter(x => x !== t.arch[1]).concat(t.archAll.filter(x => x !== t.arch[1])).slice(0, 11).concat([t.arch[1]]);
+  sc.push({bg: 'ink', dur: 9000, h: `<div class="wkk a">Your ${esc(league.season)} fantasy personality</div>
+    <div class="wslot a fd" style="--d:.2s"><div>${names.map(x => `<div>${esc(x)}</div>`).join('')}</div></div>
+    <p class="wq a" style="--d:3.6s">${t.arch[2]}</p>`,
+    go(el) { const col = el.querySelector('.wslot>div'), red = matchMedia('(prefers-reduced-motion: reduce)').matches; const end = `translateY(-${(names.length - 1) * 2.1}em)`; if (red) { col.style.transition = 'none'; col.style.transform = end; return; } requestAnimationFrame(() => setTimeout(() => col.style.transform = end, 300)); }});
+  sc.push({bg: 'paper', dur: 60000, end: true, h: `<div class="wcard a pp" style="--d:.2s">
+      <div class="hd">${av(T[r], 1)}<div><b>${nm}</b><br><span>${esc(league.name?.trim() || 'The Fellas')} · ${esc(league.season)} Wrapped</span></div></div>
+      <div class="ar">${esc(t.arch[1])}</div>
+      <div class="g"><div>Record<b>${s.w}-${s.l}${s.t ? '-' + s.t : ''} · ${ordn(P5)}</b></div><div>Points<b>${f1(s.pf)} · ${ordn(L.rPF[r])}</b></div>
+      <div>Top player<b>${t.top5[0] ? esc(shortName(t.top5[0][0])) : '–'}</b></div><div>Best week<b>${t.best ? f2(pts(t.best.m)) : '–'}</b></div>
+      <div>Luck<b>${s.luck >= 0 ? '+' : ''}${f1(s.luck)} wins</b></div><div>Bench points<b>${f1(t.left)}</b></div>
+      <div>Nemesis<b>${t.nemesis ? wName(t.nemesis.o) : '–'}</b></div><div>Postseason<b>${stTxt[0]}</b></div></div>
+    </div>
+    <p class="wsub a" style="--d:.8s;text-align:center">Screenshot this and drop it in the chat.</p>
+    <div class="on a" style="--d:1s;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="wbtn" type="button" data-wrt="${r}">Watch again</button><button class="wbtn o" type="button" data-wrl>Pick another team</button></div>`});
+  return sc;
+}
+
+/* ---------- player ---------- */
+let WRD = null, wrQ = [], wrI = 0, wrEl = 0, wrPaused = false, wrLast = 0, wrRAF = 0, wrStop = null, wrHold = 0, wrHeld = false, wrTitle = '', wrRet = null;
+function wrShell() {
+  if ($('#wr')) return;
+  document.body.insertAdjacentHTML('beforeend', `<div class="wr" id="wr" hidden role="dialog" aria-modal="true" aria-label="Wrapped"><div class="wrf turf" id="wrf"><div class="wrbars" id="wrbars"></div>
+    <div class="wrtop"><span id="wrttl"></span><button type="button" id="wrpause" aria-label="Pause"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><rect x="3" y="2" width="4" height="14" rx="1"/><rect x="11" y="2" width="4" height="14" rx="1"/></svg></button><button type="button" id="wrx" aria-label="Close"><svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 3l12 12M15 3L3 15"/></svg></button></div>
+    <div class="wrst" id="wrst" aria-live="polite"></div><button type="button" class="wrnav p" id="wrp" aria-label="Previous slide"></button><button type="button" class="wrnav n" id="wrn" aria-label="Next slide"></button></div></div>`);
+  const hold = e => { wrHeld = false; clearTimeout(wrHold); wrHold = setTimeout(() => { wrHeld = true; wrPaused = true; }, 220); };
+  const release = () => { clearTimeout(wrHold); if (wrHeld) { wrPaused = $('#wrpause').dataset.p === '1'; } };
+  for (const id of ['#wrp', '#wrn']) { const b = $(id); b.addEventListener('pointerdown', hold); b.addEventListener('pointerup', release); b.addEventListener('pointercancel', release); b.addEventListener('pointerleave', release); b.addEventListener('contextmenu', e => e.preventDefault()); }
+  $('#wrp').onclick = () => { if (!wrHeld) wrGo(wrI - 1); };
+  $('#wrn').onclick = () => { if (!wrHeld) wrGo(wrI + 1); };
+  $('#wrx').onclick = wrClose;
+  $('#wrpause').onclick = () => { const p = $('#wrpause').dataset.p !== '1'; $('#wrpause').dataset.p = p ? '1' : ''; wrPaused = p; $('#wrpause').setAttribute('aria-label', p ? 'Play' : 'Pause'); $('#wrpause').innerHTML = p ? '<svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><path d="M4 2l12 7-12 7z"/></svg>' : '<svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><rect x="3" y="2" width="4" height="14" rx="1"/><rect x="11" y="2" width="4" height="14" rx="1"/></svg>'; };
+  $('#wr').addEventListener('click', e => {
+    const tb = e.target.closest('[data-wrt]'); if (tb) { wrPlay('team', +tb.dataset.wrt); return; }
+    if (e.target.closest('[data-wrl]')) { wrPlay('league', null, true); }
+  });
+  document.addEventListener('keydown', e => { if ($('#wr').hidden) return; if (e.key === 'Escape') wrClose(); else if (e.key === 'ArrowRight') wrGo(wrI + 1); else if (e.key === 'ArrowLeft') wrGo(wrI - 1); else if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); $('#wrpause').click(); } });
+}
+async function wrPlay(kind, rid, jumpPick) {
+  wrShell(); wrRet ??= document.activeElement;
+  $('#wr').hidden = false; document.body.style.overflow = 'hidden';
+  if (!WRD) { $('#wrst').innerHTML = `<div class="wh a" style="text-align:center">Loading your season…</div>`; $('#wrbars').innerHTML = ''; WRD = await wrapData().catch(e => { console.error(e); return null; }); }
+  if (!WRD) { $('#wrst').innerHTML = `<div class="wh s" style="text-align:center">Couldn't load the season. Close and try again.</div>`; return; }
+  wrQ = kind === 'team' ? wTeam(WRD, rid) : wLeague(WRD);
+  wrTitle = kind === 'team' ? (T[rid]?.name || '') + ' · Wrapped' : (league.name?.trim() || 'The Fellas') + ' · ' + league.season + ' Wrapped';
+  $('#wrttl').textContent = wrTitle;
+  $('#wrbars').innerHTML = wrQ.map(() => '<i><b></b></i>').join('');
+  if ($('#wrpause').dataset.p === '1') $('#wrpause').click();
+  wrPaused = false; wrGo(jumpPick ? wrQ.length - 1 : 0); $('#wrx').focus({preventScroll: true});
+  cancelAnimationFrame(wrRAF); wrLast = performance.now(); wrRAF = requestAnimationFrame(wrTick);
+}
+function wrGo(i) {
+  if (i < 0) i = 0; if (i >= wrQ.length) i = wrQ.length - 1;
+  wrStop?.(); wrStop = null; wrI = i; wrEl = 0;
+  const s = wrQ[i], f = $('#wrf');
+  f.className = 'wrf ' + s.bg;
+  $('#wrst').innerHTML = wBg(i) + s.h;
+  [...$('#wrbars').children].forEach((e, k) => e.firstChild.style.width = k < i ? '100%' : '0%');
+  const st = $('#wrst'), red = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  st.querySelectorAll('.wc').forEach(c => {
+    const to = +c.dataset.to, dp = +c.dataset.dp, host = c.closest('.a'), d = parseFloat(host?.style.getPropertyValue('--d')) || 0;
+    if (red) { c.textContent = to.toFixed(dp); return; }
+    const t0 = performance.now() + d * 1000 + 150, dur = 1400;
+    const step = now => { const k = Math.min(1, Math.max(0, (now - t0) / dur)), e = 1 - Math.pow(1 - k, 3); c.textContent = (to * e).toFixed(dp); if (k < 1 && c.isConnected) requestAnimationFrame(step); };
+    c.textContent = (0).toFixed(dp); requestAnimationFrame(step);
+  });
+  if (s.go) wrStop = s.go(st) || null;
+  if (s.conf && !red) wrConfetti(st);
+}
+function wrTick(now) {
+  const dt = now - wrLast; wrLast = now;
+  if ($('#wr').hidden) return;
+  if (!wrPaused && wrQ.length) {
+    wrEl += dt; const s = wrQ[wrI], k = Math.min(1, wrEl / s.dur);
+    const b = $('#wrbars').children[wrI]?.firstChild; if (b) b.style.width = (s.end ? Math.min(1, wrEl / 1500) : k) * 100 + '%';
+    if (k >= 1 && !s.end) wrGo(wrI + 1);
+  }
+  wrRAF = requestAnimationFrame(wrTick);
+}
+function wrClose() { $('#wr').hidden = true; document.body.style.overflow = ''; wrStop?.(); wrStop = null; cancelAnimationFrame(wrRAF); wrRet?.focus?.({preventScroll: true}); wrRet = null; }
+function wrConfetti(host) {
+  const c = document.createElement('canvas'); c.className = 'wconf'; host.appendChild(c);
+  const r = host.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1); c.width = r.width * dpr; c.height = r.height * dpr;
+  const x = c.getContext('2d'); x.scale(dpr, dpr);
+  const cols = ['#ec5a24', '#0e4a34', '#ffffff', '#7fd3a8', '#14201a'], bits = Array.from({length: 140}, (_, k) => ({x: r.width * Math.random(), y: -20 - Math.random() * r.height * .6, vx: (Math.random() - .5) * 2.4, vy: 1.5 + Math.random() * 2.5, a: Math.random() * 6, va: (Math.random() - .5) * .3, c: cols[k % cols.length], w: 6 + Math.random() * 6}));
+  const t0 = performance.now();
+  const fr = now => { if (!c.isConnected || now - t0 > 7000) { c.remove(); return; } x.clearRect(0, 0, r.width, r.height);
+    for (const b of bits) { if (!wrPaused) { b.x += b.vx; b.y += b.vy; b.a += b.va; b.vy += .02; } x.save(); x.translate(b.x, b.y); x.rotate(b.a); x.fillStyle = b.c; x.fillRect(-b.w / 2, -3, b.w, 6); x.restore(); }
+    requestAnimationFrame(fr); };
+  requestAnimationFrame(fr);
+}
+function renderWrapped() {
+  const el = $('#s-wrapped'), ord = order(S), yr = esc(league.season);
+  el.innerHTML = `<div class="wl"><span class="ring" style="width:420px;height:420px;right:-120px;top:-160px"></span><span class="ring" style="width:220px;height:220px;right:12%;bottom:-90px;animation-duration:10s"></span>
+    <div class="yr">${yr}<span>Wrapped</span></div>
+    <p>The season, told back to you: the best weeks, the worst lineups, the luckiest wins and who got fleeced. ${!seasonOver && cur > regEnd ? 'Playoff results drop in as the games finish.' : ''} Tap to skip ahead, hold to pause.</p>
+    <button class="go" type="button" data-wrl>Play the league story</button></div>
+  <h2 style="margin-top:32px">Your season</h2><div class="muted small">Every guy gets his own. Fair warning: it roasts.</div>
+  <div class="wteams">${ord.map(r => `<button type="button" data-wrt="${r}">${av(T[r])}<span><b>${tn(r)}</b><span class="m">${esc(T[r]?.mgr)} · ${recStr(r)}</span></span></button>`).join('')}</div>`;
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('#wr')) return;
+  const tb = e.target.closest('#s-wrapped [data-wrt]'); if (tb) { WRD = null; wrRet = tb; wrPlay('team', +tb.dataset.wrt); return; }
+  const lb = e.target.closest('#s-wrapped [data-wrl]'); if (lb) { WRD = null; wrRet = lb; wrPlay('league'); }
+});
 
 /* ---------- standings race ---------- */
 let RD = null, raceHi = null, raceK = null, raceRAF = 0, raceRO;
@@ -2445,7 +2981,7 @@ function renderRiv() {
 }
 
 /* ---------- routing & events ---------- */
-const TABS = ['matchups', 'paper', 'standings', 'playoffs', 'power', 'keepers', 'next', 'awards', 'moves', 'drafts', 'history', 'lottery'];
+const TABS = ['matchups', 'wrapped', 'paper', 'standings', 'playoffs', 'power', 'keepers', 'next', 'awards', 'moves', 'drafts', 'history', 'lottery'];
 function route() {
   const h = location.hash.slice(1); tab = TABS.includes(h) ? h : 'matchups';
   document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', b.dataset.t === tab));
@@ -2460,6 +2996,7 @@ function route() {
   if (tab === 'lottery') renderLottery();
   if (tab === 'playoffs') renderPlayoffs();
   if (tab === 'paper') renderPaper();
+  if (tab === 'wrapped') renderWrapped();
   if (tab === 'standings') drawRace();
 }
 addEventListener('hashchange', route);
@@ -2488,13 +3025,13 @@ async function refresh() {
   if (!league) return location.reload();
   try {
     W[cur] = await get(`/league/${LEAGUE_ID}/matchups/${cur}`);
+    if (cur > regEnd) await loadBrackets();
     for (const k in projCache) delete projCache[k];
     if (mWeek !== cur) await loadWeek(mWeek);
     sim = simulate(); stamp(); renderHero(); renderMatchups(); renderStandings();
     if (aWeek === cur) renderAwards();
     poCache = null;
     if (SCHED && weekHasPoints(cur)) { schedP = loadSched(); await schedP; }
-    if (cur > regEnd) BR = await get(`/league/${LEAGUE_ID}/winners_bracket`).catch(() => BR);
     if (tab === 'playoffs') renderPlayoffs();
     if (tab === 'paper' && pWeek === cur) renderPaper();
   } catch (e) { $('#upd').textContent = 'Couldn’t refresh. Retrying in a minute.'; }
