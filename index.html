@@ -318,7 +318,11 @@ footer{border-top:1px solid var(--line);padding:22px 0 40px;font-size:13px;color
 .wrtop button{width:44px;height:44px;border:0;background:none;color:var(--sfg);border-radius:8px;display:grid;place-items:center}
 .wrtop button:hover{background:color-mix(in srgb,var(--sfg) 12%,transparent)}
 .wrnav{position:absolute;top:64px;bottom:0;border:0;background:none;z-index:3;padding:0;cursor:pointer}
-.wrnav.p{left:0;width:30%}.wrnav.n{right:0;width:70%}
+.wrnav.p{left:0;width:25%}.wrnav.c{left:25%;width:50%}.wrnav.n{right:0;width:25%}
+.wrf.paused *{animation-play-state:paused!important}
+.wrpz{position:absolute;left:50%;top:50%;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;display:grid;place-items:center;z-index:5;pointer-events:none;animation:wPop .3s var(--ease)}
+.wrpz[hidden]{display:none}
+.wrpz svg{margin-left:6px}
 .wrnav:focus-visible{outline-offset:-4px}
 .wrst{position:absolute;inset:0;padding:78px 26px 34px;display:flex;flex-direction:column;justify-content:center;gap:10px;pointer-events:none}
 .wrst .on{pointer-events:auto;position:relative;z-index:4}
@@ -2573,11 +2577,12 @@ function wLeague(L) {
     <div class="wrace" id="wrace" style="height:min(52dvh,440px)">${L.ids.map(r => `<div class="rw" data-r="${r}" style="height:${(100 / (L.ids.length * 1.1)).toFixed(2)}%"><span class="rk"></span><div class="bt"><i></i><span>${wName(r)}</span><em></em></div></div>`).join('')}</div>
     <p class="wsub a" style="--d:.6s;font-size:14px">Bar length is wins. Coloured bars are in a playoff spot.</p>`,
     go(el) { const rows = [...el.querySelectorAll('.rw')], wkEl = el.querySelector('#wrwk'), mxW = Math.max(1, ...L.ids.map(r => L.SS[L.regDone][r].w + L.SS[L.regDone][r].t / 2));
-      const step = w => { const st = L.SS[w], rk = L.RK[w]; wkEl.textContent = 'Wk ' + w;
+      const step = w => { const st = L.SS[w], rk = L.RK[w]; wkEl.textContent = 'Wk ' + w; wSfx('tick', 0, .7 + w / L.regDone * .8);
         rows.forEach(e => { const r = +e.dataset.r, k = rk[r], s = st[r]; e.style.transform = `translateY(${(k - 1) * 100 * 1.1}%)`; e.querySelector('.rk').textContent = k; e.classList.toggle('in', k <= L.pt);
           e.querySelector('i').style.width = Math.max(8, (s.w + s.t / 2) / mxW * 100) + '%'; e.querySelector('em').textContent = `${s.w}-${s.l}${s.t ? '-' + s.t : ''}`; }); };
       step(1); let w = 1; const red = matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (red) { step(L.regDone); return; }
+      wSfx('ding', L.regDone * .52 + .1);
       const id = setInterval(() => { if (wrPaused) return; w++; if (w > L.regDone) return clearInterval(id); step(w); }, 520); return () => clearInterval(id); }});
   if (L.hi) { const s0 = (L.hi.m.starters || []).map((id, i) => ({id, v: L.hi.m.starters_points?.[i] || 0})).sort((a, b) => b.v - a.v)[0];
     sc.push({bg: 'orange', dur: 7000, h: `<div class="wkk a">Highest score of the year</div>
@@ -2668,7 +2673,7 @@ function wTeam(L, r) {
     <svg class="wgauge a fd" style="--d:.2s" viewBox="0 0 300 175" aria-hidden="true"><path d="M20 150A130 130 0 0 1 280 150" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="22"/><path d="M20 150A130 130 0 0 1 150 20" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="22" pathLength="1" stroke-dasharray=".5 1"/><path d="M150 20A130 130 0 0 1 280 150" fill="none" stroke="var(--sac)" stroke-width="22"/><g class="nd" style="transform:rotate(-80deg)"><path d="M146 150L150 40L154 150Z" fill="currentColor"/></g><circle cx="150" cy="150" r="11" fill="currentColor"/><text x="20" y="172">Robbed</text><text x="280" y="172" text-anchor="end">Blessed</text></svg>
     <div class="wh a" style="--d:1.2s;text-align:center">${lk >= 0 ? '+' : ''}${f1(lk)} wins</div>
     <p class="wq a" style="--d:2.4s">Your points were worth a ${f1(t.expW)}-${f1(s.g - t.expW)} record. You went ${s.w}-${s.l}${s.t ? '-' + s.t : ''}. ${lk >= 1 ? 'Thank the schedule makers. Personally.' : lk <= -1 ? 'You were robbed. It is not your fault. Mostly.' : 'Pretty much what you deserved.'}</p>`,
-    go(el) { const nd = el.querySelector('.nd'); requestAnimationFrame(() => setTimeout(() => nd.style.transform = `rotate(${ang}deg)`, 400)); }}); }
+    go(el) { const nd = el.querySelector('.nd'); requestAnimationFrame(() => setTimeout(() => nd.style.transform = `rotate(${ang}deg)`, 400)); wSfx('swoosh', .4); wSfx('pop', 1.9, .8); }}); }
   if (t.close[0] + t.close[1]) sc.push({bg: 'orange', dur: 6500, h: `<div class="wkk a">Games decided by under 10</div>
     <div class="wbig a sl" style="--d:.3s">${wN(t.close[0])}<span style="opacity:.4">–</span>${wN(t.close[1])}</div>
     <p class="wq a" style="--d:1.2s">${t.close[0] > t.close[1] ? 'Ice in the veins. Or dumb luck. We will never know.' : t.close[0] < t.close[1] ? 'Choked when it mattered. The tight ones did not love you back.' : 'Even split in the nail-biters. Boring, but fair.'}</p>
@@ -2692,7 +2697,8 @@ function wTeam(L, r) {
   sc.push({bg: 'ink', dur: 9000, h: `<div class="wkk a">Your ${esc(league.season)} fantasy personality</div>
     <div class="wslot a fd" style="--d:.2s"><div>${names.map(x => `<div>${esc(x)}</div>`).join('')}</div></div>
     <p class="wq a" style="--d:3.6s">${t.arch[2]}</p>`,
-    go(el) { const col = el.querySelector('.wslot>div'), red = matchMedia('(prefers-reduced-motion: reduce)').matches; const end = `translateY(-${(names.length - 1) * 2.1}em)`; if (red) { col.style.transition = 'none'; col.style.transform = end; return; } requestAnimationFrame(() => setTimeout(() => col.style.transform = end, 300)); }});
+    go(el) { const col = el.querySelector('.wslot>div'), red = matchMedia('(prefers-reduced-motion: reduce)').matches; const end = `translateY(-${(names.length - 1) * 2.1}em)`; if (red) { col.style.transition = 'none'; col.style.transform = end; return; } requestAnimationFrame(() => setTimeout(() => col.style.transform = end, 300));
+      for (let k = 1; k < names.length; k++) wSfx('tick', .3 + 3.2 * (1 - Math.cbrt(1 - k / (names.length - 1))) * .8, 1.1); wSfx('slam', 3.1); wSfx('ding', 3.3); }});
   sc.push({bg: 'paper', dur: 60000, end: true, h: `<div class="wcard a pp" style="--d:.2s">
       <div class="hd">${av(T[r], 1)}<div><b>${nm}</b><br><span>${esc(league.name?.trim() || 'The Fellas')} · ${esc(league.season)} Wrapped</span></div></div>
       <div class="ar">${esc(t.arch[1])}</div>
@@ -2706,28 +2712,92 @@ function wTeam(L, r) {
   return sc;
 }
 
+/* ---------- sound: a synthesized beat and effects, made in the browser (no audio files) ---------- */
+const WA = {ctx: null, m: null, mus: null, fx: null, noise: null, on: true, nx: 0, st: 0, timer: 0};
+try { WA.on = localStorage.getItem('fellas_wr_sound') !== '0'; } catch (e) {}
+function waInit() {
+  if (WA.ctx) return WA.ctx.state === 'suspended' && !wrPaused && WA.ctx.resume();
+  const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+  const c = WA.ctx = new C(), comp = c.createDynamicsCompressor();
+  WA.m = c.createGain(); WA.m.gain.value = WA.on ? .75 : 0; WA.m.connect(comp); comp.connect(c.destination);
+  WA.mus = c.createGain(); WA.mus.gain.value = .5; WA.mus.connect(WA.m);
+  WA.fx = c.createGain(); WA.fx.gain.value = .9; WA.fx.connect(WA.m);
+  const b = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; WA.noise = b;
+}
+const waEnv = (g, t, peak, a, dec) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); };
+function waOsc(type, f, t, peak, a, dec, out, f2) { const c = WA.ctx, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + a + dec * .6); waEnv(g, t, peak, a, dec); o.connect(g); g.connect(out); o.start(t); o.stop(t + a + dec + .05); return o; }
+function waNoise(t, peak, dec, out, ftype, f, f2, q = 1) { const c = WA.ctx, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); s.buffer = WA.noise; fl.type = ftype; fl.frequency.setValueAtTime(f, t); if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + dec); fl.Q.value = q; waEnv(g, t, peak, .005, dec); s.connect(fl); fl.connect(g); g.connect(out); s.start(t, Math.random() * .5); s.stop(t + dec + .05); }
+/* the beat: 108 bpm, A minor anthem loop (Am F C G), kick, clap, hats, bass, pads and a plucked arpeggio */
+const WCH = [[110, [220, 261.63, 329.63]], [87.31, [174.61, 220, 261.63]], [130.81, [196, 261.63, 329.63]], [98, [196, 246.94, 293.66]]];
+function waStep(s, t) {
+  const o = WA.mus, sp = 60 / 108 / 4, i = s % 16, bar = Math.floor(s / 16) % 4, [root, ch] = WCH[bar];
+  if ([0, 8, 11].includes(i) || (bar === 3 && i === 14)) { waOsc('sine', 150, t, .9, .002, .32, o, 42); }
+  if (i === 4 || i === 12) { waNoise(t, .32, .16, o, 'highpass', 1400); waOsc('triangle', 210, t, .12, .002, .08, o, 150); }
+  if (i % 2 === 0) waNoise(t, i === 14 ? .07 : .045, i === 14 ? .18 : .035, o, 'highpass', 7500);
+  if ([0, 3, 6, 8, 11, 14].includes(i)) { const b = WA.ctx.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = 420; b.connect(o); waOsc('sawtooth', i === 6 || i === 14 ? root * 2 : root, t, .2, .01, sp * 2.2, b); }
+  if (i === 0) for (const f of ch) { const g = WA.ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(.045, t + .35); g.gain.exponentialRampToValueAtTime(0.0001, t + sp * 16); g.connect(o); for (const det of [-4, 4]) { const x = WA.ctx.createOscillator(); x.type = 'triangle'; x.frequency.value = f; x.detune.value = det; x.connect(g); x.start(t); x.stop(t + sp * 16 + .1); } }
+  if (i % 2 === 0 && s >= 32) { const seq = [0, 1, 2, 1, 2, 0, 1, 2]; waOsc('square', ch[seq[(i / 2) % 8]] * 2, t, .028, .004, .12, o); }
+}
+function waMusic(on) {
+  clearInterval(WA.timer); if (!on || !WA.ctx) return;
+  WA.nx = WA.ctx.currentTime + .08;
+  WA.timer = setInterval(() => { const c = WA.ctx; if (!c || c.state !== 'running') return; while (WA.nx < c.currentTime + .15) { waStep(WA.st++, WA.nx); WA.nx += 60 / 108 / 4; } }, 25);
+}
+function wSfx(k, when = 0, arg = 1) {
+  if (!WA.ctx || !WA.on) return; const t = WA.ctx.currentTime + when, o = WA.fx;
+  if (k === 'whoosh') waNoise(t, .22, .38, o, 'bandpass', 350, 3200, 1.4);
+  if (k === 'swoosh') waNoise(t, .25, .7, o, 'bandpass', 2600, 300, 1.2);
+  if (k === 'slam') { waOsc('sine', 120, t, 1, .002, .5, o, 32); waNoise(t, .45, .3, o, 'lowpass', 1800, 200); }
+  if (k === 'pop') waOsc('sine', 520 * arg, t, .22, .003, .09, o, 1100 * arg);
+  if (k === 'tick') waOsc('square', 1500 * arg, t, .035, .001, .03, o);
+  if (k === 'ding') for (const [f, d] of [[880, 0], [1318.5, .09]]) waOsc('triangle', f, t + d, .18, .005, .6, o);
+  if (k === 'horn') for (const d of [0, .32, .64]) for (const f of [440, 554.4, 659.3]) { waOsc('sawtooth', f, t + d, .06, .02, d === .64 ? .7 : .22, o); }
+}
+function waMute(on) {
+  WA.on = on; try { localStorage.setItem('fellas_wr_sound', on ? '1' : '0'); } catch (e) {}
+  if (WA.m) WA.m.gain.setTargetAtTime(on ? .75 : 0, WA.ctx.currentTime, .05);
+  const b = $('#wrsnd'); if (b) { b.setAttribute('aria-label', on ? 'Mute' : 'Unmute'); b.setAttribute('aria-pressed', String(!on)); b.innerHTML = on ? WIC.snd : WIC.mute; }
+}
+const WIC = {pause: '<svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><rect x="3" y="2" width="4" height="14" rx="1"/><rect x="11" y="2" width="4" height="14" rx="1"/></svg>',
+  play: '<svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><path d="M4 2l12 7-12 7z"/></svg>',
+  snd: '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h3l4-3v10l-4-3H3z" fill="currentColor"/><path d="M13 7.5a3.5 3.5 0 010 5M15.5 5a7 7 0 010 10"/></svg>',
+  mute: '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h3l4-3v10l-4-3H3z" fill="currentColor"/><path d="M13.5 7.5l5 5M18.5 7.5l-5 5"/></svg>'};
+
 /* ---------- player ---------- */
-let WRD = null, wrQ = [], wrI = 0, wrEl = 0, wrPaused = false, wrLast = 0, wrRAF = 0, wrStop = null, wrHold = 0, wrHeld = false, wrTitle = '', wrRet = null;
+let WRD = null, wrQ = [], wrI = 0, wrEl = 0, wrPaused = false, wrUser = false, wrLast = 0, wrRAF = 0, wrStop = null, wrHold = 0, wrHeld = false, wrSkip = false, wrPX = null, wrTitle = '', wrRet = null;
+function wrSetPause(p, byUser) {
+  if (byUser) wrUser = p;
+  wrPaused = p; $('#wrf').classList.toggle('paused', p);
+  const b = $('#wrpause'); b.setAttribute('aria-label', p ? 'Play' : 'Pause'); b.innerHTML = p ? WIC.play : WIC.pause;
+  $('#wrpz').hidden = !(p && wrUser);
+  if (WA.ctx) p ? WA.ctx.suspend() : WA.ctx.resume();
+}
 function wrShell() {
   if ($('#wr')) return;
   document.body.insertAdjacentHTML('beforeend', `<div class="wr" id="wr" hidden role="dialog" aria-modal="true" aria-label="Wrapped"><div class="wrf turf" id="wrf"><div class="wrbars" id="wrbars"></div>
-    <div class="wrtop"><span id="wrttl"></span><button type="button" id="wrpause" aria-label="Pause"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><rect x="3" y="2" width="4" height="14" rx="1"/><rect x="11" y="2" width="4" height="14" rx="1"/></svg></button><button type="button" id="wrx" aria-label="Close"><svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 3l12 12M15 3L3 15"/></svg></button></div>
-    <div class="wrst" id="wrst" aria-live="polite"></div><button type="button" class="wrnav p" id="wrp" aria-label="Previous slide"></button><button type="button" class="wrnav n" id="wrn" aria-label="Next slide"></button></div></div>`);
-  const hold = e => { wrHeld = false; clearTimeout(wrHold); wrHold = setTimeout(() => { wrHeld = true; wrPaused = true; }, 220); };
-  const release = () => { clearTimeout(wrHold); if (wrHeld) { wrPaused = $('#wrpause').dataset.p === '1'; } };
-  for (const id of ['#wrp', '#wrn']) { const b = $(id); b.addEventListener('pointerdown', hold); b.addEventListener('pointerup', release); b.addEventListener('pointercancel', release); b.addEventListener('pointerleave', release); b.addEventListener('contextmenu', e => e.preventDefault()); }
-  $('#wrp').onclick = () => { if (!wrHeld) wrGo(wrI - 1); };
-  $('#wrn').onclick = () => { if (!wrHeld) wrGo(wrI + 1); };
-  $('#wrx').onclick = wrClose;
-  $('#wrpause').onclick = () => { const p = $('#wrpause').dataset.p !== '1'; $('#wrpause').dataset.p = p ? '1' : ''; wrPaused = p; $('#wrpause').setAttribute('aria-label', p ? 'Play' : 'Pause'); $('#wrpause').innerHTML = p ? '<svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><path d="M4 2l12 7-12 7z"/></svg>' : '<svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><rect x="3" y="2" width="4" height="14" rx="1"/><rect x="11" y="2" width="4" height="14" rx="1"/></svg>'; };
-  $('#wr').addEventListener('click', e => {
+    <div class="wrtop"><span id="wrttl"></span><button type="button" id="wrsnd"></button><button type="button" id="wrpause" aria-label="Pause">${WIC.pause}</button><button type="button" id="wrx" aria-label="Close"><svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 3l12 12M15 3L3 15"/></svg></button></div>
+    <div class="wrst" id="wrst" aria-live="polite"></div>
+    <button type="button" class="wrnav p" data-nav="-1" aria-label="Previous slide"></button><button type="button" class="wrnav c" data-nav="0" aria-label="Pause or play"></button><button type="button" class="wrnav n" data-nav="1" aria-label="Next slide"></button>
+    <div class="wrpz" id="wrpz" hidden aria-hidden="true">${WIC.play.replace(/18/g, '40')}</div></div></div>`);
+  waMute(WA.on);
+  const f = $('#wrf');
+  f.addEventListener('pointerdown', e => { if (!e.target.closest('.wrnav')) return; wrPX = [e.clientX, e.clientY]; wrHeld = false; clearTimeout(wrHold); wrHold = setTimeout(() => { wrHeld = true; if (!wrPaused) wrSetPause(true); }, 280); });
+  const up = e => { clearTimeout(wrHold); if (wrHeld) { wrSkip = true; if (!wrUser) wrSetPause(false); } else if (wrPX) { const dx = e.clientX - wrPX[0], dy = e.clientY - wrPX[1]; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { wrSkip = true; wrGo(wrI + (dx < 0 ? 1 : -1)); } } wrPX = null; };
+  f.addEventListener('pointerup', up); f.addEventListener('pointercancel', () => { clearTimeout(wrHold); wrPX = null; if (wrHeld && !wrUser) wrSetPause(false); });
+  f.addEventListener('contextmenu', e => { if (e.target.closest('.wrnav')) e.preventDefault(); });
+  f.addEventListener('click', e => {
+    const nv = e.target.closest('[data-nav]'); if (nv) { if (wrSkip) { wrSkip = false; return; } const d = +nv.dataset.nav; d ? wrGo(wrI + d) : wrSetPause(!wrPaused, true); return; }
     const tb = e.target.closest('[data-wrt]'); if (tb) { wrPlay('team', +tb.dataset.wrt); return; }
-    if (e.target.closest('[data-wrl]')) { wrPlay('league', null, true); }
+    if (e.target.closest('[data-wrl]')) wrPlay('league', null, true);
   });
-  document.addEventListener('keydown', e => { if ($('#wr').hidden) return; if (e.key === 'Escape') wrClose(); else if (e.key === 'ArrowRight') wrGo(wrI + 1); else if (e.key === 'ArrowLeft') wrGo(wrI - 1); else if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); $('#wrpause').click(); } });
+  $('#wrx').onclick = wrClose;
+  $('#wrpause').onclick = () => wrSetPause(!wrPaused, true);
+  $('#wrsnd').onclick = () => { waInit(); waMute(!WA.on); };
+  document.addEventListener('keydown', e => { if ($('#wr').hidden) return; if (e.key === 'Escape') wrClose(); else if (e.key === 'ArrowRight') wrGo(wrI + 1); else if (e.key === 'ArrowLeft') wrGo(wrI - 1); else if (e.key.toLowerCase() === 'm') { waInit(); waMute(!WA.on); } else if (e.key === ' ' && !e.target.closest('button:not(.wrnav)')) { e.preventDefault(); wrSetPause(!wrPaused, true); } });
 }
 async function wrPlay(kind, rid, jumpPick) {
   wrShell(); wrRet ??= document.activeElement;
+  waInit(); // must happen inside the tap so phones allow sound
   $('#wr').hidden = false; document.body.style.overflow = 'hidden';
   if (!WRD) { $('#wrst').innerHTML = `<div class="wh a" style="text-align:center">Loading your season…</div>`; $('#wrbars').innerHTML = ''; WRD = await wrapData().catch(e => { console.error(e); return null; }); }
   if (!WRD) { $('#wrst').innerHTML = `<div class="wh s" style="text-align:center">Couldn't load the season. Close and try again.</div>`; return; }
@@ -2735,30 +2805,36 @@ async function wrPlay(kind, rid, jumpPick) {
   wrTitle = kind === 'team' ? (T[rid]?.name || '') + ' · Wrapped' : (league.name?.trim() || 'The Fellas') + ' · ' + league.season + ' Wrapped';
   $('#wrttl').textContent = wrTitle;
   $('#wrbars').innerHTML = wrQ.map(() => '<i><b></b></i>').join('');
-  if ($('#wrpause').dataset.p === '1') $('#wrpause').click();
-  wrPaused = false; wrGo(jumpPick ? wrQ.length - 1 : 0); $('#wrx').focus({preventScroll: true});
+  wrUser = false; wrSetPause(false); waMusic(true);
+  wrGo(jumpPick ? wrQ.length - 1 : 0); $('#wrx').focus({preventScroll: true});
   cancelAnimationFrame(wrRAF); wrLast = performance.now(); wrRAF = requestAnimationFrame(wrTick);
 }
 function wrGo(i) {
   if (i < 0) i = 0; if (i >= wrQ.length) i = wrQ.length - 1;
   wrStop?.(); wrStop = null; wrI = i; wrEl = 0;
+  if (wrUser) { wrUser = false; wrSetPause(false); }
   const s = wrQ[i], f = $('#wrf');
   f.className = 'wrf ' + s.bg;
   $('#wrst').innerHTML = wBg(i) + s.h;
   [...$('#wrbars').children].forEach((e, k) => e.firstChild.style.width = k < i ? '100%' : '0%');
   const st = $('#wrst'), red = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  wSfx('whoosh');
+  const dOf = e => parseFloat(e?.style.getPropertyValue('--d')) || 0;
+  [...st.querySelectorAll('.a.sl')].slice(0, 3).forEach(e => wSfx('slam', dOf(e) + .4));
+  [...st.querySelectorAll('.a.pp')].slice(0, 5).forEach((e, k) => wSfx('pop', dOf(e) + .25, 1 + k * .15));
   st.querySelectorAll('.wc').forEach(c => {
-    const to = +c.dataset.to, dp = +c.dataset.dp, host = c.closest('.a'), d = parseFloat(host?.style.getPropertyValue('--d')) || 0;
+    const to = +c.dataset.to, dp = +c.dataset.dp, d = dOf(c.closest('.a'));
     if (red) { c.textContent = to.toFixed(dp); return; }
-    const t0 = performance.now() + d * 1000 + 150, dur = 1400;
-    const step = now => { const k = Math.min(1, Math.max(0, (now - t0) / dur)), e = 1 - Math.pow(1 - k, 3); c.textContent = (to * e).toFixed(dp); if (k < 1 && c.isConnected) requestAnimationFrame(step); };
+    const t0 = d * 1000 + 150, dur = 1400; let last = -1, lt = 0;
+    const step = () => { if (!c.isConnected) return; const k = Math.min(1, Math.max(0, (wrEl - t0) / dur)), v = to * (1 - Math.pow(1 - k, 3)); c.textContent = v.toFixed(dp);
+      const n = Math.floor(v * (to < 40 ? 1 : 40 / to)); if (k > 0 && k < 1 && n !== last && wrEl - lt > 60) { wSfx('tick', 0, .8 + k * .7); lt = wrEl; } last = n; if (k < 1) requestAnimationFrame(step); };
     c.textContent = (0).toFixed(dp); requestAnimationFrame(step);
   });
   if (s.go) wrStop = s.go(st) || null;
-  if (s.conf && !red) wrConfetti(st);
+  if (s.conf) { if (!red) wrConfetti(st); wSfx('horn', .4); }
 }
 function wrTick(now) {
-  const dt = now - wrLast; wrLast = now;
+  const dt = Math.min(100, now - wrLast); wrLast = now;
   if ($('#wr').hidden) return;
   if (!wrPaused && wrQ.length) {
     wrEl += dt; const s = wrQ[wrI], k = Math.min(1, wrEl / s.dur);
@@ -2767,7 +2843,7 @@ function wrTick(now) {
   }
   wrRAF = requestAnimationFrame(wrTick);
 }
-function wrClose() { $('#wr').hidden = true; document.body.style.overflow = ''; wrStop?.(); wrStop = null; cancelAnimationFrame(wrRAF); wrRet?.focus?.({preventScroll: true}); wrRet = null; }
+function wrClose() { $('#wr').hidden = true; document.body.style.overflow = ''; wrStop?.(); wrStop = null; cancelAnimationFrame(wrRAF); waMusic(false); WA.ctx?.suspend(); wrRet?.focus?.({preventScroll: true}); wrRet = null; }
 function wrConfetti(host) {
   const c = document.createElement('canvas'); c.className = 'wconf'; host.appendChild(c);
   const r = host.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1); c.width = r.width * dpr; c.height = r.height * dpr;
@@ -2783,7 +2859,7 @@ function renderWrapped() {
   const el = $('#s-wrapped'), ord = order(S), yr = esc(league.season);
   el.innerHTML = `<div class="wl"><span class="ring" style="width:420px;height:420px;right:-120px;top:-160px"></span><span class="ring" style="width:220px;height:220px;right:12%;bottom:-90px;animation-duration:10s"></span>
     <div class="yr">${yr}<span>Wrapped</span></div>
-    <p>The season, told back to you: the best weeks, the worst lineups, the luckiest wins and who got fleeced. ${!seasonOver && cur > regEnd ? 'Playoff results drop in as the games finish.' : ''} Tap to skip ahead, hold to pause.</p>
+    <p>The season, told back to you: the best weeks, the worst lineups, the luckiest wins and who got fleeced. ${!seasonOver && cur > regEnd ? 'Playoff results drop in as the games finish.' : ''} Turn your sound up. Tap the middle to pause, tap the sides or swipe to skip.</p>
     <button class="go" type="button" data-wrl>Play the league story</button></div>
   <h2 style="margin-top:32px">Your season</h2><div class="muted small">Every guy gets his own. Fair warning: it roasts.</div>
   <div class="wteams">${ord.map(r => `<button type="button" data-wrt="${r}">${av(T[r])}<span><b>${tn(r)}</b><span class="m">${esc(T[r]?.mgr)} · ${recStr(r)}</span></span></button>`).join('')}</div>`;
